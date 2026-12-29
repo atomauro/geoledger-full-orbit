@@ -27,7 +27,7 @@ export const TRACEABILITY = {
   jurisdiction: 0,
   jurisdictionLabel: "Colombia",
   dateKey: 20261229,
-  anchorTx: "0bdf12c2c806f2922804c45d76a1da84c8f8f67cce371aec9a1e9b8258658a58",
+  anchorTx: "3e328c9839e40decc1f3a4fbe39f3ba3e44e25cfae77fabfadc05cfeaa1bc0b8",
 } as const;
 
 export const CUSTOM_DOMAIN = "orbit-geoledger.atomauro.com";

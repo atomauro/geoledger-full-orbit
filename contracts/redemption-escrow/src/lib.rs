@@ -8,7 +8,7 @@
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    token::TokenClient, Address, BytesN, Env, Vec,
+    panic_with_error, token::TokenClient, Address, BytesN, Env, Vec,
 };
 
 pub const STROOPS_PER_MICROGRAM: i128 = 10;
@@ -45,6 +45,7 @@ pub enum Error {
     InvalidTimelock = 9,
     Overflow = 10,
     Unauthorized = 11,
+    Underflow = 12,
 }
 
 #[contracttype]
@@ -165,10 +166,13 @@ impl RedemptionEscrow {
         governor: Address,
         timelock_secs: u64,
     ) {
+        // Zero selects the default; any explicit value must respect the same bounds as set_timelock.
         let timelock = if timelock_secs == 0 {
             DEFAULT_TIMELOCK_SECS
-        } else {
+        } else if (MIN_TIMELOCK_SECS..=MAX_TIMELOCK_SECS).contains(&timelock_secs) {
             timelock_secs
+        } else {
+            panic_with_error!(&env, Error::InvalidTimelock);
         };
         let s = env.storage().instance();
         s.set(&DataKey::Admin, &admin);
@@ -293,33 +297,37 @@ impl RedemptionEscrow {
             return Err(Error::RedemptionNotPending);
         }
 
-        let stroops = redemption
-            .amount_ug
+        let amount_ug = redemption.amount_ug;
+        let stroops = amount_ug
             .checked_mul(STROOPS_PER_MICROGRAM)
             .ok_or(Error::Overflow)?;
-        let sac = Self::get_address(&env, &DataKey::Sac);
-        let escrow = env.current_contract_address();
-        TokenClient::new(&env, &sac).burn(&escrow, &stroops);
 
-        let controller = Self::get_address(&env, &DataKey::Controller);
-        GlgSacControllerClient::new(&env, &controller)
-            .record_escrow_settlement(&redemption.amount_ug);
-
+        // Checks-effects-interactions: commit the settled state before any external call.
         redemption.status = RedemptionStatus::Fulfilled;
         redemption.settled_at = env.ledger().timestamp();
         redemption.receipt_hash = receipt_hash.clone();
         Self::save_redemption(&env, &redemption);
 
         let mut stats = Self::stats(&env);
+        stats.pending_ug = Self::decrease_pending(&stats, amount_ug)?;
         stats.pending_count = stats.pending_count.saturating_sub(1);
-        stats.fulfilled_count = stats.fulfilled_count.saturating_add(1);
-        stats.pending_ug -= redemption.amount_ug;
+        stats.fulfilled_count = stats
+            .fulfilled_count
+            .checked_add(1)
+            .ok_or(Error::Overflow)?;
         stats.fulfilled_ug = stats
             .fulfilled_ug
-            .checked_add(redemption.amount_ug)
+            .checked_add(amount_ug)
             .ok_or(Error::Overflow)?;
         env.storage().instance().set(&DataKey::Stats, &stats);
         Self::extend_instance_ttl(&env);
+
+        let sac = Self::get_address(&env, &DataKey::Sac);
+        let escrow = env.current_contract_address();
+        TokenClient::new(&env, &sac).burn(&escrow, &stroops);
+
+        let controller = Self::get_address(&env, &DataKey::Controller);
+        GlgSacControllerClient::new(&env, &controller).record_escrow_settlement(&amount_ug);
 
         RedemptionFulfilled {
             user: redemption.user,
@@ -349,28 +357,33 @@ impl RedemptionEscrow {
             return Err(Error::TimelockNotExpired);
         }
 
-        let stroops = redemption
-            .amount_ug
+        let amount_ug = redemption.amount_ug;
+        let stroops = amount_ug
             .checked_mul(STROOPS_PER_MICROGRAM)
             .ok_or(Error::Overflow)?;
-        let sac = Self::get_address(&env, &DataKey::Sac);
-        let escrow = env.current_contract_address();
-        TokenClient::new(&env, &sac).transfer(&escrow, &user, &stroops);
 
+        // Checks-effects-interactions: mark the request cancelled before refunding the holder.
         redemption.status = RedemptionStatus::Cancelled;
         redemption.settled_at = env.ledger().timestamp();
         Self::save_redemption(&env, &redemption);
 
         let mut stats = Self::stats(&env);
+        stats.pending_ug = Self::decrease_pending(&stats, amount_ug)?;
         stats.pending_count = stats.pending_count.saturating_sub(1);
-        stats.cancelled_count = stats.cancelled_count.saturating_add(1);
-        stats.pending_ug -= redemption.amount_ug;
+        stats.cancelled_count = stats
+            .cancelled_count
+            .checked_add(1)
+            .ok_or(Error::Overflow)?;
         stats.refunded_ug = stats
             .refunded_ug
-            .checked_add(redemption.amount_ug)
+            .checked_add(amount_ug)
             .ok_or(Error::Overflow)?;
         env.storage().instance().set(&DataKey::Stats, &stats);
         Self::extend_instance_ttl(&env);
+
+        let sac = Self::get_address(&env, &DataKey::Sac);
+        let escrow = env.current_contract_address();
+        TokenClient::new(&env, &sac).transfer(&escrow, &user, &stroops);
 
         RedemptionCancelled {
             user,
@@ -504,6 +517,18 @@ impl RedemptionEscrow {
         env.storage()
             .persistent()
             .extend_ttl(&key, TTL_THRESHOLD_LEDGERS, TTL_EXTEND_TO_LEDGERS);
+    }
+
+    /// Subtracts a settled amount from pending_ug, rejecting inconsistent accounting.
+    /// i128::checked_sub alone would accept a negative result, so the bound is checked first.
+    fn decrease_pending(stats: &Stats, amount_ug: i128) -> Result<i128, Error> {
+        if stats.pending_ug < amount_ug {
+            return Err(Error::Underflow);
+        }
+        stats
+            .pending_ug
+            .checked_sub(amount_ug)
+            .ok_or(Error::Underflow)
     }
 
     fn stats(env: &Env) -> Stats {

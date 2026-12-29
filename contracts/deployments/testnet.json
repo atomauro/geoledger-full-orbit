@@ -22,7 +22,7 @@
       "AUTH_CLAWBACK_ENABLED"
     ],
     "sacContractId": "CC6CZLJKCWHCVYM42Y7N2OBMG5QJ4JKDB36CLY2CJIBX5YOO4BI2YJ6M",
-    "sacAdmin": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J"
+    "sacAdmin": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4"
   },
   "accounts": {
     "admin": "GA4WKB2DIGOMVHD5GSPFZV5RGPETSTGZ5NNXE543TBBE5IH64ZQSRN7B",
@@ -42,18 +42,18 @@
   },
   "contracts": {
     "reserveGovernor": {
-      "contractId": "CBTS4UHJ7Q7GVQE3TDBKJAP4S32XJ3NWSEPGGHNQMVYAPMFRQ5UNEACA",
-      "wasmSha256": "4cec950b2a8683f7c812567022cd829b35cb880639cac107d3f83c105550322d",
+      "contractId": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "wasmSha256": "e1761440a213a3272b87ebe61bc7ce5299f20129d3a2ac8544dbb55d3e6d16b2",
       "path": "contracts/reserve-governor"
     },
     "glgSacController": {
-      "contractId": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
-      "wasmSha256": "be42c0617c6da2802300d9caf7b8e9c807e4f05d2f2e188799cf220d57dc01ea",
+      "contractId": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "wasmSha256": "f6a0aed2a7fb0b63c489cdf82825199d60171245a737176cc288ca4c73967df5",
       "path": "contracts/glg-sac-controller"
     },
     "redemptionEscrow": {
-      "contractId": "CBYIYDMA4ZSYTAVSHS27PPZ4ESK42IR6UJHU5PDZCS7OTNOY6JUMVDZA",
-      "wasmSha256": "016bfd9bf741c8552d3712e31892f4ddb3a66e981f7185aab1300978550a4fcb",
+      "contractId": "CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ",
+      "wasmSha256": "095f2dd3824b543b6805a8cbd42038e63505fd84160ac7762fc1d347a2ebff05",
       "path": "contracts/redemption-escrow"
     }
   },
@@ -508,13 +508,328 @@
       "hash": "820f21c95146fdf4d871e4a3f4f0d4b8785683af2d83c38820b61281902252eb",
       "ledger": 6511002,
       "explorer": "https://stellar.expert/explorer/testnet/tx/820f21c95146fdf4d871e4a3f4f0d4b8785683af2d83c38820b61281902252eb"
+    },
+    {
+      "step": "deploy_reserve_governor_v3_pass2",
+      "source": "admin",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "6badc731c249848f71a27e1a62356c5a6da2dee9a1c95295a489320b77486495",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/6badc731c249848f71a27e1a62356c5a6da2dee9a1c95295a489320b77486495"
+    },
+    {
+      "step": "deploy_glg_sac_controller_v3_pass2",
+      "source": "admin",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "d9125134304bfd645ed9776f3caa8690f98b016fa0b065320951b0168408cb82",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/d9125134304bfd645ed9776f3caa8690f98b016fa0b065320951b0168408cb82"
+    },
+    {
+      "step": "deploy_redemption_escrow_v3_pass2",
+      "source": "admin",
+      "contract": "CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ",
+      "hash": "d55922e5925802a3d680acb46964c220fa7bb9876937fa782c69afac9c7a44a4",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/d55922e5925802a3d680acb46964c220fa7bb9876937fa782c69afac9c7a44a4"
+    },
+    {
+      "step": "governor_set_controller",
+      "source": "admin",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "1039123df9c46cb0dff726116dab63fee70dc121a13eaa915950f311f2276b0c",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1039123df9c46cb0dff726116dab63fee70dc121a13eaa915950f311f2276b0c"
+    },
+    {
+      "step": "controller_set_reserve_governor",
+      "source": "admin",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "52e61b2376cb54d87aa70a0dbde71f83251d9608df0bfcd5fe379782d3a82080",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/52e61b2376cb54d87aa70a0dbde71f83251d9608df0bfcd5fe379782d3a82080"
+    },
+    {
+      "step": "controller_set_redemption_escrow",
+      "source": "admin",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "b6b2915c7de6e1b3eb5589afe2ac347888fc79752a8f2597257854a948a982c7",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/b6b2915c7de6e1b3eb5589afe2ac347888fc79752a8f2597257854a948a982c7"
+    },
+    {
+      "step": "controller_set_ramp_config",
+      "source": "admin",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "41f067522697b977c40fba550d4664470fcda961774730d1625071c4493fc66b",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/41f067522697b977c40fba550d4664470fcda961774730d1625071c4493fc66b"
+    },
+    {
+      "step": "controller_set_daily_mint_cap_1000g",
+      "source": "admin",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "cba9d3957fd30906927b9f0414431429a8c457d961da12b724f64459d4b8aa34",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/cba9d3957fd30906927b9f0414431429a8c457d961da12b724f64459d4b8aa34"
+    },
+    {
+      "step": "migration_clawback_demo_user",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "debc7303b54ea5be48c2b1d5f1a1bc3191073ef61e1005536ae33bf89e3ce152",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/debc7303b54ea5be48c2b1d5f1a1bc3191073ef61e1005536ae33bf89e3ce152"
+    },
+    {
+      "step": "migration_clawback_onboarded_holder_1",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "7ac5793f634a7f5545da83d75ee27cd68e2c3cb8eafaf2c81889dd54e6db074d",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7ac5793f634a7f5545da83d75ee27cd68e2c3cb8eafaf2c81889dd54e6db074d"
+    },
+    {
+      "step": "migration_clawback_treasury",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "7757d45ab06df283dd6f7531999ca410a0a1f216cc493ac0451562567f1afb24",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7757d45ab06df283dd6f7531999ca410a0a1f216cc493ac0451562567f1afb24"
+    },
+    {
+      "step": "migration_clawback_onboarded_holder_2",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "7dfbf8b026844d0cee89e33689278f36ee041ec0f34b59f7b67ae0493c64fd30",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7dfbf8b026844d0cee89e33689278f36ee041ec0f34b59f7b67ae0493c64fd30"
+    },
+    {
+      "step": "migration_clawback_fee_pool",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "41684990f74197120d1cbd8ae2d8a7fe7efda4551c99b564cda230c732ccb0b6",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/41684990f74197120d1cbd8ae2d8a7fe7efda4551c99b564cda230c732ccb0b6"
+    },
+    {
+      "step": "migration_clawback_demo_merchant",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "4ed4b2b2adbda1fba7a286cc4d7d520e9d8194ec3078990664c078af61ada668",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4ed4b2b2adbda1fba7a286cc4d7d520e9d8194ec3078990664c078af61ada668"
+    },
+    {
+      "step": "migration_clawback_onboarded_holder_3",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "b22d01da717bb4a1284670c1febff7455783574eeeae820533e7a1acc3eeed8b",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/b22d01da717bb4a1284670c1febff7455783574eeeae820533e7a1acc3eeed8b"
+    },
+    {
+      "step": "migration_clawback_onboarded_holder_4",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "31336915fb57eaf44cf2e428c35ec4a898dbeb510b5ea41d834103e791b79290",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/31336915fb57eaf44cf2e428c35ec4a898dbeb510b5ea41d834103e791b79290"
+    },
+    {
+      "step": "migration_clawback_previous_redemption_escrow",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "609a7cc0dd439d8c1e8f2963aa5b4ec6826cc242b81e3bf7d1f9c5b0c857cbb5",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/609a7cc0dd439d8c1e8f2963aa5b4ec6826cc242b81e3bf7d1f9c5b0c857cbb5"
+    },
+    {
+      "step": "previous_controller_handover_sac_admin_to_new_controller",
+      "source": "admin",
+      "contract": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+      "hash": "adf78243b89c94f83bc8a3322069b18a277810c227b9de4175329914d829fcc4",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/adf78243b89c94f83bc8a3322069b18a277810c227b9de4175329914d829fcc4"
+    },
+    {
+      "step": "controller_authorize_system_accounts",
+      "source": "admin",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "1b27100dfe078da4588bc5e6285995eebee619d9bd034ca4d116f2789d2b9170",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1b27100dfe078da4588bc5e6285995eebee619d9bd034ca4d116f2789d2b9170"
+    },
+    {
+      "step": "governor_register_scan_pilot_parcel",
+      "source": "vault_operator",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "f73b43cefca60679b13ae16ec64bec0c7a0a9f6dbd7334f8d04b059ce8ee8f97",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/f73b43cefca60679b13ae16ec64bec0c7a0a9f6dbd7334f8d04b059ce8ee8f97"
+    },
+    {
+      "step": "governor_confirm_assignment",
+      "source": "custodian",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "030a81c8001071970d5c1e827b913c51d7dbeab8e164cb4234b8d7f3d188eed5",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/030a81c8001071970d5c1e827b913c51d7dbeab8e164cb4234b8d7f3d188eed5"
+    },
+    {
+      "step": "governor_lock_pilot_parcel",
+      "source": "governor",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "1fe92f0e75ec713a30a55caeff550864f166ccd43f4315f29a11887dd6c30205",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1fe92f0e75ec713a30a55caeff550864f166ccd43f4315f29a11887dd6c30205"
+    },
+    {
+      "step": "governor_register_oracle_1",
+      "source": "admin",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "da88d0f398ddabe4d9bf816daa087ae3b2fc5549ae5a2078fdda6300a87e2914",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/da88d0f398ddabe4d9bf816daa087ae3b2fc5549ae5a2078fdda6300a87e2914"
+    },
+    {
+      "step": "governor_register_oracle_2",
+      "source": "admin",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "615b9c298debc8c9f4c5a087e2983a986dd39f05ab89463fd4ba84af235f61f0",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/615b9c298debc8c9f4c5a087e2983a986dd39f05ab89463fd4ba84af235f61f0"
+    },
+    {
+      "step": "governor_register_oracle_3",
+      "source": "admin",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "5488bdd82f040106b85d59a8432838f00c753d3ec17a0c27be4dd6a34982643f",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5488bdd82f040106b85d59a8432838f00c753d3ec17a0c27be4dd6a34982643f"
+    },
+    {
+      "step": "governor_configure_price_guard",
+      "source": "admin",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "7fca041be2491681db0f69dc7226022a24e3b0880d1ca7c20f191c7c2a0d022e",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7fca041be2491681db0f69dc7226022a24e3b0880d1ca7c20f191c7c2a0d022e"
+    },
+    {
+      "step": "governor_attest_external_por",
+      "source": "auditor",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "5484d9efb0090961043064d14c85a56cd31d13847942d1d56f1ed03351489262",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5484d9efb0090961043064d14c85a56cd31d13847942d1d56f1ed03351489262"
+    },
+    {
+      "step": "governor_enable_external_por_enforcement",
+      "source": "admin",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "800e4c5e7fdfb0d18b63ba087c15fabe3263788ec3e7115e7d6e2d20dc8ae401",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/800e4c5e7fdfb0d18b63ba087c15fabe3263788ec3e7115e7d6e2d20dc8ae401"
+    },
+    {
+      "step": "governor_anchor_traceability_root_co",
+      "source": "vault_operator",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "3e328c9839e40decc1f3a4fbe39f3ba3e44e25cfae77fabfadc05cfeaa1bc0b8",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3e328c9839e40decc1f3a4fbe39f3ba3e44e25cfae77fabfadc05cfeaa1bc0b8"
+    },
+    {
+      "step": "oracle_1_submit_xau_usd",
+      "source": "oracle_1",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "4fcc7a64513ba735f85c07a4c9c05859702d430fd094993aca0b30df4c28325f",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4fcc7a64513ba735f85c07a4c9c05859702d430fd094993aca0b30df4c28325f"
+    },
+    {
+      "step": "oracle_2_submit_xau_usd",
+      "source": "oracle_2",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "5fbea9aae0d61cbbf5c432e78d31c222b396b2fe7b44f98141250d6fe0e32e38",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5fbea9aae0d61cbbf5c432e78d31c222b396b2fe7b44f98141250d6fe0e32e38"
+    },
+    {
+      "step": "oracle_3_submit_xau_usd",
+      "source": "oracle_3",
+      "contract": "CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM",
+      "hash": "dd686d264002cdb65151755f0501584db1829fe0e65dfd6197b8fc8849ebff7e",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/dd686d264002cdb65151755f0501584db1829fe0e65dfd6197b8fc8849ebff7e"
+    },
+    {
+      "step": "controller_mint_500g_to_treasury",
+      "source": "governor",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "03e23b2fa5a0940c9ec5b96c68441e4819ae13c742859e5c5178f96553714d6b",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/03e23b2fa5a0940c9ec5b96c68441e4819ae13c742859e5c5178f96553714d6b"
+    },
+    {
+      "step": "treasury_managed_transfer_100g_to_demo_user",
+      "source": "treasury",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "ca0ed5d1b37fd4795727b252636b81336564bf1236e5ae4048ddd09ac16eaab0",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/ca0ed5d1b37fd4795727b252636b81336564bf1236e5ae4048ddd09ac16eaab0"
+    },
+    {
+      "step": "demo_user_managed_p2p_transfer_10g_to_merchant",
+      "source": "demo_user",
+      "contract": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+      "hash": "6deb727184eeef6137a6536a2c3ecaa39403fc3efa10e17ed71b09a7965da115",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/6deb727184eeef6137a6536a2c3ecaa39403fc3efa10e17ed71b09a7965da115"
+    },
+    {
+      "step": "demo_user_request_redemption_20g_fulfilled",
+      "source": "demo_user",
+      "contract": "CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ",
+      "hash": "1fff42be72e78035e9441db33b68125e62296bd8e17fd51de763ec3b32edacf2",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1fff42be72e78035e9441db33b68125e62296bd8e17fd51de763ec3b32edacf2"
+    },
+    {
+      "step": "vault_operator_fulfill_redemption_1",
+      "source": "vault_operator",
+      "contract": "CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ",
+      "hash": "8a6c130f52a9499a2dd49fd537122a83ab9d3a609fa72de8756596a039cbe9ac",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/8a6c130f52a9499a2dd49fd537122a83ab9d3a609fa72de8756596a039cbe9ac"
+    },
+    {
+      "step": "demo_user_request_redemption_5g_open",
+      "source": "demo_user",
+      "contract": "CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ",
+      "hash": "465640230325e36c2e855cced4fd7b500e2bebe3572ef90dbb0e5847f2114746",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/465640230325e36c2e855cced4fd7b500e2bebe3572ef90dbb0e5847f2114746"
+    },
+    {
+      "step": "demo_merchant_request_redemption_2g_open",
+      "source": "demo_merchant",
+      "contract": "CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ",
+      "hash": "982bd256e9ed9d67f24f111ed8dd76f04184d770441ecaf2c1f0030bc3c75c55",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/982bd256e9ed9d67f24f111ed8dd76f04184d770441ecaf2c1f0030bc3c75c55"
+    },
+    {
+      "step": "demo_user_request_redemption_2g_open",
+      "source": "demo_user",
+      "contract": "CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ",
+      "hash": "aa720163061aa12662c2796265e0dc0c415d4a802318afda49818b3a3f9de879",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/aa720163061aa12662c2796265e0dc0c415d4a802318afda49818b3a3f9de879"
+    },
+    {
+      "step": "demo_merchant_request_redemption_2g_physical_open",
+      "source": "demo_merchant",
+      "contract": "CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ",
+      "hash": "1bb665c390b217865e2a80a268bf58d75f1cfd86f97d67075fe0968f9b5e770a",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1bb665c390b217865e2a80a268bf58d75f1cfd86f97d67075fe0968f9b5e770a"
+    },
+    {
+      "step": "treasury_restore_10g_grant_onboarded_holder_1",
+      "source": "treasury",
+      "hash": "813956a6d178e60e7cc26de6e6ac68ed3aed650879bf0ca0f9ea15eb8f7d1d67",
+      "ledger": 6511658,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/813956a6d178e60e7cc26de6e6ac68ed3aed650879bf0ca0f9ea15eb8f7d1d67"
+    },
+    {
+      "step": "treasury_restore_10g_grant_onboarded_holder_2",
+      "source": "treasury",
+      "hash": "505324020f106dbcd230c64445c79eeafc90a8e926ddcebef17f1fc557df4579",
+      "ledger": 6511659,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/505324020f106dbcd230c64445c79eeafc90a8e926ddcebef17f1fc557df4579"
+    },
+    {
+      "step": "treasury_restore_10g_grant_onboarded_holder_3",
+      "source": "treasury",
+      "hash": "559cae7d0140f2661e51c1100f6a27bee2de3c7df17b693ffa01da86e07d6c96",
+      "ledger": 6511660,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/559cae7d0140f2661e51c1100f6a27bee2de3c7df17b693ffa01da86e07d6c96"
+    },
+    {
+      "step": "treasury_restore_10g_grant_onboarded_holder_4",
+      "source": "treasury",
+      "hash": "3f401d41c91251ccd7c71997dc690c71dd550f394afa15843d33ae3787d225f0",
+      "ledger": 6511661,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3f401d41c91251ccd7c71997dc690c71dd550f394afa15843d33ae3787d225f0"
     }
   ],
   "previousDeployment": {
-    "note": "Superseded by the Protocol 30 upgrade adding get_protocol_health, the 24h mint cap, and emergency pause. The GLG issuer and SAC are unchanged.",
-    "reserveGovernor": "CBKQP3LHLKDZS3RZ5ZCBILDUQYT6KASPUH3XRKB3RP4X3SO3W6ZG6RF2",
-    "glgSacController": "CDL53BGYFBSTIPX6X442L4VDMUCN4PPLFXOY6SUJWLH4GYUS2VHBSWGM",
-    "redemptionEscrow": "CDGRH5WARZAVP4G55O32NJUWJLXOHLVHHYKN2H7JUGO3JSEZJPVWYSBQ"
+    "note": "Superseded by the Pass 2 security hardening redeploy (escrow constructor timelock bounds and checks-effects-interactions settlement). The GLG issuer and SAC are unchanged.",
+    "reserveGovernor": "CBTS4UHJ7Q7GVQE3TDBKJAP4S32XJ3NWSEPGGHNQMVYAPMFRQ5UNEACA",
+    "glgSacController": "CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J",
+    "redemptionEscrow": "CBYIYDMA4ZSYTAVSHS27PPZ4ESK42IR6UJHU5PDZCS7OTNOY6JUMVDZA"
   },
   "defiShield": {
     "protocolHealth": {
@@ -533,5 +848,25 @@
       "windowSeconds": 86400
     },
     "emergencyPaused": false
+  },
+  "earlierDeployments": [
+    {
+      "note": "Superseded by the Protocol 30 upgrade adding get_protocol_health, the 24h mint cap, and emergency pause. The GLG issuer and SAC are unchanged.",
+      "reserveGovernor": "CBKQP3LHLKDZS3RZ5ZCBILDUQYT6KASPUH3XRKB3RP4X3SO3W6ZG6RF2",
+      "glgSacController": "CDL53BGYFBSTIPX6X442L4VDMUCN4PPLFXOY6SUJWLH4GYUS2VHBSWGM",
+      "redemptionEscrow": "CDGRH5WARZAVP4G55O32NJUWJLXOHLVHHYKN2H7JUGO3JSEZJPVWYSBQ"
+    }
+  ],
+  "pass2Redeploy": {
+    "note": "Clean redeploy of the Pass 2 hardened WASM builds. On-chain WASM SHA-256 fetched with stellar contract fetch matches stellar contract build --locked byte for byte.",
+    "wasmVerifiedByteForByte": true,
+    "sacAdmin": "CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4",
+    "accounting": {
+      "holderBalancesGlg": "469.0000000",
+      "redemptionEscrowGlg": "11.0000000",
+      "controllerGlg": "0.0000000",
+      "circulatingUg": "480000000",
+      "stroopDrift": 0
+    }
   }
 }

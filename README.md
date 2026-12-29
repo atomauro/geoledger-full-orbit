@@ -57,13 +57,13 @@ No login, no external SaaS keys, and no wallet extension are required to try it.
 
 | Contract | ID |
 | --- | --- |
-| Reserve Governor | [`CBTS4UHJ7Q7GVQE3TDBKJAP4S32XJ3NWSEPGGHNQMVYAPMFRQ5UNEACA`](https://stellar.expert/explorer/testnet/contract/CBTS4UHJ7Q7GVQE3TDBKJAP4S32XJ3NWSEPGGHNQMVYAPMFRQ5UNEACA) |
-| GLG SAC Controller | [`CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J`](https://stellar.expert/explorer/testnet/contract/CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J) |
-| Redemption Escrow | [`CBYIYDMA4ZSYTAVSHS27PPZ4ESK42IR6UJHU5PDZCS7OTNOY6JUMVDZA`](https://stellar.expert/explorer/testnet/contract/CBYIYDMA4ZSYTAVSHS27PPZ4ESK42IR6UJHU5PDZCS7OTNOY6JUMVDZA) |
+| Reserve Governor | [`CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM`](https://stellar.expert/explorer/testnet/contract/CAYL2K7RR3LBQKHAWBFSBD3XXJZFI3DYRXVPNMN4CFQAJRT6SVN5GYJM) |
+| GLG SAC Controller | [`CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4`](https://stellar.expert/explorer/testnet/contract/CD4TEGVPI3R74LTWHBZWX7MLAD7I5PQZVIA2YEWCVMU23PFWEEPW5UX4) |
+| Redemption Escrow | [`CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ`](https://stellar.expert/explorer/testnet/contract/CCY7TFZEDORZVEQA3LNQXBZBDICHQLCSCGENX5LUINZTOUI4NP2UELPJ) |
 | GLG Stellar Asset Contract | [`CC6CZLJKCWHCVYM42Y7N2OBMG5QJ4JKDB36CLY2CJIBX5YOO4BI2YJ6M`](https://stellar.expert/explorer/testnet/contract/CC6CZLJKCWHCVYM42Y7N2OBMG5QJ4JKDB36CLY2CJIBX5YOO4BI2YJ6M) |
 | GLG issuer (AUTH_REQUIRED, AUTH_REVOCABLE, CLAWBACK) | [`GA4JGXOM65GO6ILQP42A3SBO7F2PIQHPXRP6NMJ3MO6SZ7VI6OS6KCCK`](https://stellar.expert/explorer/testnet/account/GA4JGXOM65GO6ILQP42A3SBO7F2PIQHPXRP6NMJ3MO6SZ7VI6OS6KCCK) |
 
-The contracts were redeployed on December 29, 2026 with the DeFi composability upgrade: `get_protocol_health()` on ReserveGovernor, plus a 24-hour mint cap (`max_daily_mint_ug`, 1,000 g per window) and `emergency_pause` on GlgSacController. The GLG issuer and Stellar Asset Contract are unchanged. Before the SAC admin handover, the previous controller clawed back the legacy GLG supply so the new controller's supply accounting starts clean; the four previously onboarded holders then received their 10 GLG starter grants again from the treasury. The superseded contract IDs are listed under `previousDeployment` in the deployment manifest.
+The contracts were redeployed on December 29, 2026 with the Pass 2 security hardening: `RedemptionEscrow::__constructor` now enforces the timelock bounds, and `fulfill_redemption` and `cancel_expired_redemption` follow checks-effects-interactions with an explicit `pending_ug` underflow guard. The earlier DeFi composability upgrade (`get_protocol_health()`, the 24-hour mint cap, and `emergency_pause`) is preserved. The GLG issuer and Stellar Asset Contract are unchanged. Before the SAC admin handover, the previous controller clawed back the GLG supply so the new controller's supply accounting starts clean; the four previously onboarded holders then received their 10 GLG starter grants again from the treasury. The superseded contract IDs are listed under `previousDeployment` and `earlierDeployments` in the deployment manifest.
 
 Full deployment data, WASM hashes, and accounts are in [`contracts/deployments/testnet.json`](contracts/deployments/testnet.json).
 
@@ -137,6 +137,51 @@ Full deployment data, WASM hashes, and accounts are in [`contracts/deployments/t
 | treasury restore 10g grant onboarded holder 2 | [d97d7ef279…](https://stellar.expert/explorer/testnet/tx/d97d7ef279f50a1cf94c299206fc1f270d6fa23c1ccd828438f629640c3a2f64) |
 | treasury restore 10g grant onboarded holder 3 | [078b832c65…](https://stellar.expert/explorer/testnet/tx/078b832c651973fbd2b13ca70ba798bea9a35059cd00c6ac0e3a9236d876a559) |
 | treasury restore 10g grant onboarded holder 4 | [820f21c951…](https://stellar.expert/explorer/testnet/tx/820f21c95146fdf4d871e4a3f4f0d4b8785683af2d83c38820b61281902252eb) |
+| deploy reserve governor v3 pass2 | [6badc731c2…](https://stellar.expert/explorer/testnet/tx/6badc731c249848f71a27e1a62356c5a6da2dee9a1c95295a489320b77486495) |
+| deploy glg sac controller v3 pass2 | [d912513430…](https://stellar.expert/explorer/testnet/tx/d9125134304bfd645ed9776f3caa8690f98b016fa0b065320951b0168408cb82) |
+| deploy redemption escrow v3 pass2 | [d55922e592…](https://stellar.expert/explorer/testnet/tx/d55922e5925802a3d680acb46964c220fa7bb9876937fa782c69afac9c7a44a4) |
+| governor set controller | [1039123df9…](https://stellar.expert/explorer/testnet/tx/1039123df9c46cb0dff726116dab63fee70dc121a13eaa915950f311f2276b0c) |
+| controller set reserve governor | [52e61b2376…](https://stellar.expert/explorer/testnet/tx/52e61b2376cb54d87aa70a0dbde71f83251d9608df0bfcd5fe379782d3a82080) |
+| controller set redemption escrow | [b6b2915c7d…](https://stellar.expert/explorer/testnet/tx/b6b2915c7de6e1b3eb5589afe2ac347888fc79752a8f2597257854a948a982c7) |
+| controller set ramp config | [41f0675226…](https://stellar.expert/explorer/testnet/tx/41f067522697b977c40fba550d4664470fcda961774730d1625071c4493fc66b) |
+| controller set daily mint cap 1000g | [cba9d3957f…](https://stellar.expert/explorer/testnet/tx/cba9d3957fd30906927b9f0414431429a8c457d961da12b724f64459d4b8aa34) |
+| migration clawback demo user | [debc7303b5…](https://stellar.expert/explorer/testnet/tx/debc7303b54ea5be48c2b1d5f1a1bc3191073ef61e1005536ae33bf89e3ce152) |
+| migration clawback onboarded holder 1 | [7ac5793f63…](https://stellar.expert/explorer/testnet/tx/7ac5793f634a7f5545da83d75ee27cd68e2c3cb8eafaf2c81889dd54e6db074d) |
+| migration clawback treasury | [7757d45ab0…](https://stellar.expert/explorer/testnet/tx/7757d45ab06df283dd6f7531999ca410a0a1f216cc493ac0451562567f1afb24) |
+| migration clawback onboarded holder 2 | [7dfbf8b026…](https://stellar.expert/explorer/testnet/tx/7dfbf8b026844d0cee89e33689278f36ee041ec0f34b59f7b67ae0493c64fd30) |
+| migration clawback fee pool | [41684990f7…](https://stellar.expert/explorer/testnet/tx/41684990f74197120d1cbd8ae2d8a7fe7efda4551c99b564cda230c732ccb0b6) |
+| migration clawback demo merchant | [4ed4b2b2ad…](https://stellar.expert/explorer/testnet/tx/4ed4b2b2adbda1fba7a286cc4d7d520e9d8194ec3078990664c078af61ada668) |
+| migration clawback onboarded holder 3 | [b22d01da71…](https://stellar.expert/explorer/testnet/tx/b22d01da717bb4a1284670c1febff7455783574eeeae820533e7a1acc3eeed8b) |
+| migration clawback onboarded holder 4 | [31336915fb…](https://stellar.expert/explorer/testnet/tx/31336915fb57eaf44cf2e428c35ec4a898dbeb510b5ea41d834103e791b79290) |
+| migration clawback previous redemption escrow | [609a7cc0dd…](https://stellar.expert/explorer/testnet/tx/609a7cc0dd439d8c1e8f2963aa5b4ec6826cc242b81e3bf7d1f9c5b0c857cbb5) |
+| previous controller handover sac admin to new controller | [adf78243b8…](https://stellar.expert/explorer/testnet/tx/adf78243b89c94f83bc8a3322069b18a277810c227b9de4175329914d829fcc4) |
+| controller authorize system accounts | [1b27100dfe…](https://stellar.expert/explorer/testnet/tx/1b27100dfe078da4588bc5e6285995eebee619d9bd034ca4d116f2789d2b9170) |
+| governor register scan pilot parcel | [f73b43cefc…](https://stellar.expert/explorer/testnet/tx/f73b43cefca60679b13ae16ec64bec0c7a0a9f6dbd7334f8d04b059ce8ee8f97) |
+| governor confirm assignment | [030a81c800…](https://stellar.expert/explorer/testnet/tx/030a81c8001071970d5c1e827b913c51d7dbeab8e164cb4234b8d7f3d188eed5) |
+| governor lock pilot parcel | [1fe92f0e75…](https://stellar.expert/explorer/testnet/tx/1fe92f0e75ec713a30a55caeff550864f166ccd43f4315f29a11887dd6c30205) |
+| governor register oracle 1 | [da88d0f398…](https://stellar.expert/explorer/testnet/tx/da88d0f398ddabe4d9bf816daa087ae3b2fc5549ae5a2078fdda6300a87e2914) |
+| governor register oracle 2 | [615b9c298d…](https://stellar.expert/explorer/testnet/tx/615b9c298debc8c9f4c5a087e2983a986dd39f05ab89463fd4ba84af235f61f0) |
+| governor register oracle 3 | [5488bdd82f…](https://stellar.expert/explorer/testnet/tx/5488bdd82f040106b85d59a8432838f00c753d3ec17a0c27be4dd6a34982643f) |
+| governor configure price guard | [7fca041be2…](https://stellar.expert/explorer/testnet/tx/7fca041be2491681db0f69dc7226022a24e3b0880d1ca7c20f191c7c2a0d022e) |
+| governor attest external por | [5484d9efb0…](https://stellar.expert/explorer/testnet/tx/5484d9efb0090961043064d14c85a56cd31d13847942d1d56f1ed03351489262) |
+| governor enable external por enforcement | [800e4c5e7f…](https://stellar.expert/explorer/testnet/tx/800e4c5e7fdfb0d18b63ba087c15fabe3263788ec3e7115e7d6e2d20dc8ae401) |
+| governor anchor traceability root co | [3e328c9839…](https://stellar.expert/explorer/testnet/tx/3e328c9839e40decc1f3a4fbe39f3ba3e44e25cfae77fabfadc05cfeaa1bc0b8) |
+| oracle 1 submit xau usd | [4fcc7a6451…](https://stellar.expert/explorer/testnet/tx/4fcc7a64513ba735f85c07a4c9c05859702d430fd094993aca0b30df4c28325f) |
+| oracle 2 submit xau usd | [5fbea9aae0…](https://stellar.expert/explorer/testnet/tx/5fbea9aae0d61cbbf5c432e78d31c222b396b2fe7b44f98141250d6fe0e32e38) |
+| oracle 3 submit xau usd | [dd686d2640…](https://stellar.expert/explorer/testnet/tx/dd686d264002cdb65151755f0501584db1829fe0e65dfd6197b8fc8849ebff7e) |
+| controller mint 500g to treasury | [03e23b2fa5…](https://stellar.expert/explorer/testnet/tx/03e23b2fa5a0940c9ec5b96c68441e4819ae13c742859e5c5178f96553714d6b) |
+| treasury managed transfer 100g to demo user | [ca0ed5d1b3…](https://stellar.expert/explorer/testnet/tx/ca0ed5d1b37fd4795727b252636b81336564bf1236e5ae4048ddd09ac16eaab0) |
+| demo user managed p2p transfer 10g to merchant | [6deb727184…](https://stellar.expert/explorer/testnet/tx/6deb727184eeef6137a6536a2c3ecaa39403fc3efa10e17ed71b09a7965da115) |
+| demo user request redemption 20g fulfilled | [1fff42be72…](https://stellar.expert/explorer/testnet/tx/1fff42be72e78035e9441db33b68125e62296bd8e17fd51de763ec3b32edacf2) |
+| vault operator fulfill redemption 1 | [8a6c130f52…](https://stellar.expert/explorer/testnet/tx/8a6c130f52a9499a2dd49fd537122a83ab9d3a609fa72de8756596a039cbe9ac) |
+| demo user request redemption 5g open | [4656402303…](https://stellar.expert/explorer/testnet/tx/465640230325e36c2e855cced4fd7b500e2bebe3572ef90dbb0e5847f2114746) |
+| demo merchant request redemption 2g open | [982bd256e9…](https://stellar.expert/explorer/testnet/tx/982bd256e9ed9d67f24f111ed8dd76f04184d770441ecaf2c1f0030bc3c75c55) |
+| demo user request redemption 2g open | [aa72016306…](https://stellar.expert/explorer/testnet/tx/aa720163061aa12662c2796265e0dc0c415d4a802318afda49818b3a3f9de879) |
+| demo merchant request redemption 2g physical open | [1bb665c390…](https://stellar.expert/explorer/testnet/tx/1bb665c390b217865e2a80a268bf58d75f1cfd86f97d67075fe0968f9b5e770a) |
+| treasury restore 10g grant onboarded holder 1 | [813956a6d1…](https://stellar.expert/explorer/testnet/tx/813956a6d178e60e7cc26de6e6ac68ed3aed650879bf0ca0f9ea15eb8f7d1d67) |
+| treasury restore 10g grant onboarded holder 2 | [505324020f…](https://stellar.expert/explorer/testnet/tx/505324020f106dbcd230c64445c79eeafc90a8e926ddcebef17f1fc557df4579) |
+| treasury restore 10g grant onboarded holder 3 | [559cae7d01…](https://stellar.expert/explorer/testnet/tx/559cae7d0140f2661e51c1100f6a27bee2de3c7df17b693ffa01da86e07d6c96) |
+| treasury restore 10g grant onboarded holder 4 | [3f401d41c9…](https://stellar.expert/explorer/testnet/tx/3f401d41c91251ccd7c71997dc690c71dd550f394afa15843d33ae3787d225f0) |
 
 Gold Terminal verification runs (December 29, 2026):
 
@@ -212,6 +257,7 @@ See [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md). Summary: `require_auth` on privile
 - **2026-12-29:** Deployed on Cloudflare Workers with Turnstile, rate limiting, and security headers; set the GLG issuer home domain to `orbit-geoledger.atomauro.com`.
 - **2026-12-29:** Added Light (default) and Dark themes, RFID custody and traceability details with Explorer links, resilient snapshot loading (KV stale-while-revalidate cache, retries, skeletons), and a live connection status popover in the header.
 - **2026-12-29:** Re-ran the 18-point security audit and added a cooldown plus request coalescing for forced snapshot refreshes.
+- **2026-12-29:** Pass 2 security hardening: escrow constructor timelock bounds, checks-effects-interactions settlement, validated demo wallet storage, and SHA-pinned CI actions; redeployed all three contracts on Testnet with byte-for-byte WASM verification.
 
 ## License
 

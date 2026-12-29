@@ -1,6 +1,6 @@
 "use client";
 
-import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Keypair, Networks, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { AppError } from "@/lib/errors";
 
 export type WalletKind = "passkey" | "demo" | "kit";
@@ -19,10 +19,19 @@ interface StoredDemo {
   kind: "passkey" | "demo";
 }
 
+/** Reads the stored demo wallet, discarding malformed entries or invalid secret seeds. */
 function readStored(): StoredDemo | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as StoredDemo) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredDemo> | null;
+    if (!parsed || typeof parsed.secret !== "string" || !StrKey.isValidEd25519SecretSeed(parsed.secret)) {
+      sessionStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    const kind = parsed.kind === "passkey" ? "passkey" : "demo";
+    const credentialId = typeof parsed.credentialId === "string" ? parsed.credentialId : undefined;
+    return { secret: parsed.secret, credentialId, kind };
   } catch {
     return null;
   }

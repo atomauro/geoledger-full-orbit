@@ -10,7 +10,10 @@ use soroban_sdk::{
 use glg_sac_controller::{GlgSacController, GlgSacControllerClient};
 use reserve_governor::{ReserveGovernor, ReserveGovernorClient};
 
-use crate::{Error, RedemptionEscrow, RedemptionEscrowClient, RedemptionStatus, SettlementMode};
+use crate::{
+    Error, RedemptionEscrow, RedemptionEscrowClient, RedemptionStatus, SettlementMode,
+    MAX_TIMELOCK_SECS, MIN_TIMELOCK_SECS,
+};
 
 const T0: u64 = 1_798_000_000;
 const TIMELOCK: u64 = 7 * 86_400;
@@ -377,4 +380,115 @@ fn timelock_configuration_bounds() {
     );
     f.escrow.set_timelock(&86_400);
     assert_eq!(f.escrow.get_escrow_stats().timelock_secs, 86_400);
+}
+
+#[test]
+fn constructor_enforces_timelock_bounds() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let admin = Address::generate(&env);
+    let operator = Address::generate(&env);
+    let sac = env
+        .register_stellar_asset_contract_v2(admin.clone())
+        .address();
+    let controller = Address::generate(&env);
+    let governor = Address::generate(&env);
+
+    for bad in [1, MIN_TIMELOCK_SECS - 1, MAX_TIMELOCK_SECS + 1, u64::MAX] {
+        let deployed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            env.register(
+                RedemptionEscrow,
+                (&admin, &operator, &sac, &controller, &governor, &bad),
+            )
+        }));
+        assert!(deployed.is_err(), "timelock {bad} must be rejected");
+    }
+
+    for good in [0, MIN_TIMELOCK_SECS, TIMELOCK, MAX_TIMELOCK_SECS] {
+        let id = env.register(
+            RedemptionEscrow,
+            (&admin, &operator, &sac, &controller, &governor, &good),
+        );
+        let expected = if good == 0 {
+            crate::DEFAULT_TIMELOCK_SECS
+        } else {
+            good
+        };
+        assert_eq!(
+            RedemptionEscrowClient::new(&env, &id)
+                .get_escrow_stats()
+                .timelock_secs,
+            expected
+        );
+    }
+}
+
+fn corrupt_pending_ug(env: &Env, escrow_id: &Address, pending_ug: i128) {
+    env.as_contract(escrow_id, || {
+        let mut stats: crate::Stats = env
+            .storage()
+            .instance()
+            .get(&crate::DataKey::Stats)
+            .unwrap();
+        stats.pending_ug = pending_ug;
+        env.storage().instance().set(&crate::DataKey::Stats, &stats);
+    });
+}
+
+#[test]
+fn settlement_rejects_inconsistent_pending_accounting_before_token_calls() {
+    let env = Env::default();
+    let f = setup(&env);
+    let fulfill_id = f.escrow.request_redemption(
+        &f.user,
+        &(20 * GRAM),
+        &h(&env, 50),
+        &SettlementMode::PhysicalDelivery,
+    );
+    let cancel_id = f.escrow.request_redemption(
+        &f.other,
+        &(15 * GRAM),
+        &h(&env, 51),
+        &SettlementMode::UsdcSettlement,
+    );
+    let escrow_before = f.token.balance(&f.escrow_id);
+    let supply_before = f.ctrl.get_supply_state().1;
+
+    // Simulate drifted accounting where pending_ug is lower than the settled amount.
+    corrupt_pending_ug(&env, &f.escrow_id, 10 * GRAM);
+    assert_eq!(
+        f.escrow
+            .try_fulfill_redemption(&f.operator, &fulfill_id, &h(&env, 52)),
+        Err(Ok(Error::Underflow))
+    );
+
+    env.ledger().set_timestamp(T0 + TIMELOCK);
+    corrupt_pending_ug(&env, &f.escrow_id, 10 * GRAM);
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.other, &cancel_id),
+        Err(Ok(Error::Underflow))
+    );
+
+    // Failed settlements leave the escrowed GLG, supply, and request states untouched.
+    assert_eq!(f.token.balance(&f.escrow_id), escrow_before);
+    assert_eq!(f.ctrl.get_supply_state().1, supply_before);
+    assert_eq!(
+        f.escrow.get_redemption(&fulfill_id).unwrap().status,
+        RedemptionStatus::Pending
+    );
+    assert_eq!(
+        f.escrow.get_redemption(&cancel_id).unwrap().status,
+        RedemptionStatus::Pending
+    );
+
+    // With consistent accounting both settlements succeed and pending_ug returns to zero.
+    corrupt_pending_ug(&env, &f.escrow_id, 35 * GRAM);
+    f.escrow
+        .fulfill_redemption(&f.operator, &fulfill_id, &h(&env, 53));
+    f.escrow.cancel_expired_redemption(&f.other, &cancel_id);
+    let stats = f.escrow.get_escrow_stats();
+    assert_eq!(stats.pending_ug, 0);
+    assert_eq!(stats.fulfilled_ug, 20 * GRAM);
+    assert_eq!(stats.refunded_ug, 15 * GRAM);
+    assert_eq!(f.token.balance(&f.escrow_id), 0);
 }
