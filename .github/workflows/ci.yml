@@ -23,6 +23,8 @@ jobs:
           workspaces: contracts
       - name: Format
         run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --workspace --locked
       - name: Build WASM
@@ -33,17 +35,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Skip until the frontend is added
-        if: hashFiles('package.json') == ''
-        run: echo "Frontend not present yet."
       - uses: actions/setup-node@v4
-        if: hashFiles('package.json') != ''
         with:
           node-version: 22
           cache: npm
-      - name: Install, lint, build
-        if: hashFiles('package.json') != ''
-        run: |
-          npm ci
-          npm run lint --if-present
-          npm run build
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
