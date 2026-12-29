@@ -2,6 +2,7 @@
   "name": "geoledger-full-orbit",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@10.34.5",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",

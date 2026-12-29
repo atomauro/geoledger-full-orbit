@@ -1,4 +1,4 @@
-import { Horizon } from "@stellar/stellar-sdk";
+import { Config, Horizon } from "@stellar/stellar-sdk";
 import { nativeToScVal } from "@stellar/stellar-sdk";
 import {
   ACCOUNTS,
@@ -13,6 +13,7 @@ import {
 } from "@/lib/deployment";
 import { bytesToHex, toBigInt } from "@/lib/format";
 import { simulateRead } from "./simulate";
+import { withTimeout } from "@/lib/errors";
 
 type Rec = Record<string, unknown>;
 
@@ -105,13 +106,14 @@ function ratio(locked: bigint, circulating: bigint): string {
 }
 
 async function glgBalances(): Promise<Record<string, string>> {
+  Config.setTimeout(20_000);
   const horizon = new Horizon.Server(HORIZON_URL);
   const names = ["treasury", "fee_pool", "demo_user", "demo_merchant"] as const;
   const out: Record<string, string> = {};
   await Promise.all(
     names.map(async (name) => {
       try {
-        const account = await horizon.loadAccount(ACCOUNTS[name]);
+        const account = await withTimeout(horizon.loadAccount(ACCOUNTS[name]), 20_000);
         const line = account.balances.find(
           (b) => "asset_code" in b && b.asset_code === "GLG" && "asset_issuer" in b && b.asset_issuer === GLG_ISSUER,
         );

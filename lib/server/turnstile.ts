@@ -28,7 +28,7 @@ export async function verifyTurnstile(opts: TurnstileOptions): Promise<Turnstile
   }
   const token = opts.token;
   if (typeof token !== "string" || token.length === 0 || token.length > 2048) {
-    return { ok: false, bypassed: false, reason: "Complete the bot check and try again." };
+    return { ok: false, bypassed: false, reason: "Complete the security check, then try again." };
   }
   let result: SiteverifyResponse;
   try {
@@ -45,7 +45,13 @@ export async function verifyTurnstile(opts: TurnstileOptions): Promise<Turnstile
   } catch {
     return { ok: false, bypassed: false, reason: "Bot check unavailable. Try again shortly." };
   }
-  if (!result.success) return { ok: false, bypassed: false, reason: "Bot check failed. Refresh and try again." };
+  if (!result.success) return {
+    ok: false,
+    bypassed: false,
+    reason: result["error-codes"]?.includes("timeout-or-duplicate")
+      ? "Your security check expired or was already used. Complete the new security check and try again."
+      : "Security check failed. Complete the new security check and try again.",
+  };
   if (result.action && result.action !== opts.expectedAction) {
     return { ok: false, bypassed: false, reason: "Bot check action mismatch." };
   }

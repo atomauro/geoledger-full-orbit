@@ -134,8 +134,9 @@ Playground verification runs (December 29, 2026):
 Requirements: Node.js 20+ (22 recommended). Rust and Stellar CLI are only needed for contract work.
 
 ```bash
-npm install
-npm run dev
+corepack enable
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
 Open http://localhost:3000. The dashboard reads live Testnet data without any configuration. To enable onboarding and fee sponsorship locally, copy `.env.example` to `.env.local` and add the Testnet issuer, treasury, and sponsor secrets. Without them those endpoints return a clear "not configured" error. Turnstile is skipped locally when `TURNSTILE_SECRET_KEY` is empty and `NODE_ENV=development`.
@@ -162,15 +163,15 @@ stellar contract build
 ### Checks
 
 ```bash
-npm run lint
-npm run typecheck
-npm test
-npm run build
+pnpm run lint
+pnpm run typecheck
+pnpm test
+pnpm run build
 ```
 
 ### Deployment
 
-The live deployment runs on Cloudflare Workers: the Next.js frontend is statically exported and served by the Worker in [`worker/api.ts`](worker/api.ts), which also hosts the API routes and applies security headers. `@opennextjs/cloudflare` remains configured (`npm run preview`) for full-server deployments. Secrets are stored as encrypted Worker secrets, and rate-limit and faucet state lives in the `GUARD_KV` namespace.
+The live deployment runs on Cloudflare Workers: the Next.js frontend is statically exported and served by the Worker in [`worker/api.ts`](worker/api.ts), which also hosts the API routes and applies security headers. `@opennextjs/cloudflare` remains configured (`pnpm run preview`) for full-server deployments. Secrets are stored as encrypted Worker secrets, and rate-limit and faucet state lives in the `GUARD_KV` namespace.
 
 ## Testnet vs live
 

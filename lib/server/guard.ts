@@ -2,7 +2,8 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { isDevelopment, runtimeEnv, type RuntimeEnv } from "./env";
 import { clientIp, hitLimit, kvStore } from "./rate-limit";
 import { turnstileHostnames, verifyTurnstile } from "./turnstile";
-import { fail } from "./http";
+import { fail, json } from "./http";
+import { rateLimitMessage } from "@/lib/errors";
 
 export interface GuardOptions {
   request: Request;
@@ -21,7 +22,11 @@ export async function guardRequest(opts: GuardOptions): Promise<{ env: RuntimeEn
   if (!limit.ok) {
     return {
       env,
-      response: fail("Too many requests. Please wait and try again.", 429, { retryAfter: limit.retryAfter }),
+      response: json(
+        { ok: false, error: rateLimitMessage(limit.retryAfter), code: "RATE_LIMITED", retryAfter: limit.retryAfter },
+        429,
+        { "Retry-After": String(limit.retryAfter) },
+      ),
     };
   }
   if (opts.requireTurnstile) {
@@ -34,7 +39,7 @@ export async function guardRequest(opts: GuardOptions): Promise<{ env: RuntimeEn
       hostnames: turnstileHostnames(env.TURNSTILE_HOSTNAMES, development),
       development,
     });
-    if (!verdict.ok) return { env, response: fail(verdict.reason ?? "Bot check failed.", 403) };
+    if (!verdict.ok) return { env, response: fail(verdict.reason ?? "Complete the security check and try again.", 403, { code: "TURNSTILE_REQUIRED" }) };
   }
   return { env };
 }
@@ -54,5 +59,5 @@ export async function checkTurnstile(env: RuntimeEnv, request: Request, token: u
     hostnames: turnstileHostnames(env.TURNSTILE_HOSTNAMES, development),
     development,
   });
-  return verdict.ok ? null : fail(verdict.reason ?? "Bot check failed.", 403);
+  return verdict.ok ? null : fail(verdict.reason ?? "Complete the security check and try again.", 403, { code: "TURNSTILE_REQUIRED" });
 }

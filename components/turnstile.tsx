@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 interface TurnstileApi {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
@@ -42,6 +42,7 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
     const container = useRef<HTMLDivElement>(null);
     const widgetId = useRef<string | null>(null);
     const callback = useRef(onToken);
+    const [notice, setNotice] = useState<string | null>(null);
     callback.current = onToken;
 
     useImperativeHandle(ref, () => ({
@@ -67,7 +68,11 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
             "error-callback": () => callback.current(null),
           });
         })
-        .catch(() => callback.current(null));
+        .catch(() => {
+          if (cancelled) return;
+          callback.current(null);
+          setNotice("The security check could not load. Check your connection and refresh the page.");
+        });
       return () => {
         cancelled = true;
         if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
@@ -77,7 +82,25 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
     if (!SITE_KEY) {
       return <p className="text-sm text-muted">Bot protection is disabled for local development.</p>;
     }
-    return <div ref={container} className="min-h-[65px]" />;
+    return (
+      <div>
+        <div ref={container} className="min-h-[65px]" />
+        {notice && (
+          <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-300">
+            <p>{notice}</p>
+            {widgetId.current && (
+              <button type="button" onClick={() => {
+                setNotice(null);
+                callback.current(null);
+                if (widgetId.current && window.turnstile) window.turnstile.reset(widgetId.current);
+              }} className="min-h-11 rounded-lg border border-border px-3 text-sm text-foreground hover:bg-white/5">
+                Retry security check
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
   },
 );
 

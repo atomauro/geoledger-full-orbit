@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { fail, json } from "@/lib/server/http";
+import { isTimeoutError } from "@/lib/errors";
+import { fail, handleError, json } from "@/lib/server/http";
 import { isPublicKey } from "@/lib/server/guard";
 import { holderStatus } from "@/lib/server/stellar";
 import { simulateRead } from "@/lib/server/simulate";
@@ -14,7 +15,7 @@ const query = z.object({ address: z.string().refine(isPublicKey) });
 export async function GET(request: Request) {
   const address = new URL(request.url).searchParams.get("address");
   const parsed = query.safeParse({ address });
-  if (!parsed.success) return fail("Invalid Stellar public key.", 400);
+  if (!parsed.success) return fail("Enter a valid Stellar public address starting with G.", 400, { code: "INVALID_ADDRESS" });
   try {
     const [status, redemptions] = await Promise.all([
       holderStatus(parsed.data.address),
@@ -36,7 +37,8 @@ export async function GET(request: Request) {
         vaultId: bytesToHex(r.vault_id),
       })),
     });
-  } catch {
-    return fail("Unable to load the account from Stellar Testnet.", 502);
+  } catch (err) {
+    if (isTimeoutError(err)) return handleError(err);
+    return fail("Unable to load the account from Stellar Testnet. Refresh your account and try again.", 502);
   }
 }

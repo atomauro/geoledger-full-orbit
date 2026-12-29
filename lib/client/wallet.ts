@@ -1,6 +1,7 @@
 "use client";
 
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+import { AppError } from "@/lib/errors";
 
 export type WalletKind = "passkey" | "demo" | "kit";
 
@@ -135,6 +136,23 @@ export async function disconnectKitWallet() {
 
 /** Signs an unsigned Testnet envelope with the active wallet and returns the signed XDR. */
 export async function signWithWallet(wallet: ActiveWallet, unsignedXdr: string): Promise<string> {
+  try {
+    return await signTransaction(wallet, unsignedXdr);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+    const extra = err && typeof err === "object" ? JSON.stringify({
+      name: (err as { name?: unknown }).name,
+      code: typeof (err as { code?: unknown }).code === "object" ? undefined : (err as { code?: unknown }).code,
+    }) : "";
+    if (/reject|declin|cancel|denied|dismiss|NotAllowedError|AbortError|4001/i.test(message + " " + extra)) {
+      throw new AppError("Signature cancelled. No signed transaction was submitted. Approve the request in your wallet to try again.", { code: "SIGNATURE_REJECTED" });
+    }
+    if (err instanceof AppError) throw err;
+    throw new AppError(message || "Your wallet could not sign the transaction. Reconnect your wallet and try again.", { code: "UNKNOWN" });
+  }
+}
+
+async function signTransaction(wallet: ActiveWallet, unsignedXdr: string): Promise<string> {
   if (wallet.kind === "kit") {
     const k = await kit();
     const { signedTxXdr } = await k.signTransaction(unsignedXdr, { networkPassphrase: Networks.TESTNET, address: wallet.address });

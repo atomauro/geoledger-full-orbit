@@ -1,6 +1,8 @@
 import {
   Asset,
   BASE_FEE,
+  Config,
+
   Contract,
   Horizon,
   Keypair,
@@ -15,6 +17,9 @@ import {
 } from "@stellar/stellar-sdk";
 import { ACCOUNTS, CONTRACTS, GLG_ISSUER, HORIZON_URL, PILOT_PARCEL } from "@/lib/deployment";
 import { server } from "./simulate";
+import { AppError, TIMEOUT_MESSAGE, withTimeout } from "@/lib/errors";
+
+Config.setTimeout(20_000);
 
 export const horizon = new Horizon.Server(HORIZON_URL);
 export const GLG = new Asset("GLG", GLG_ISSUER);
@@ -32,7 +37,7 @@ export interface HolderStatus {
 
 export async function holderStatus(address: string): Promise<HolderStatus> {
   try {
-    const account = await horizon.loadAccount(address);
+    const account = await withTimeout(horizon.loadAccount(address), 20_000);
     const native = account.balances.find((b) => b.asset_type === "native");
     const line = account.balances.find(
       (b) => "asset_code" in b && b.asset_code === "GLG" && "asset_issuer" in b && b.asset_issuer === GLG_ISSUER,
@@ -64,12 +69,12 @@ export async function fundWithFriendbot(address: string): Promise<string | null>
 }
 
 async function submitClassic(source: Keypair, ops: xdr.Operation[]): Promise<string> {
-  const account = await horizon.loadAccount(source.publicKey());
+  const account = await withTimeout(horizon.loadAccount(source.publicKey()), 20_000);
   let builder = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET });
   for (const op of ops) builder = builder.addOperation(op);
   const tx = builder.setTimeout(120).build();
   tx.sign(source);
-  const res = await horizon.submitTransaction(tx);
+  const res = await withTimeout(horizon.submitTransaction(tx), 30_000);
   return res.hash;
 }
 
@@ -90,7 +95,7 @@ export async function sendStarterGrant(treasurySecret: string, holder: string): 
 }
 
 export async function buildTrustlineXdr(source: string): Promise<string> {
-  const account = await server.getAccount(source);
+  const account = await withTimeout(server.getAccount(source), 15_000);
   return new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(Operation.changeTrust({ asset: GLG }))
     .setTimeout(300)
@@ -104,7 +109,7 @@ export type BuildRequest =
   | { kind: "cancel"; source: string; redemptionId: bigint };
 
 export async function buildSorobanXdr(req: BuildRequest): Promise<string> {
-  const account = await server.getAccount(req.source);
+  const account = await withTimeout(server.getAccount(req.source), 15_000);
   const user = nativeToScVal(req.source, { type: "address" });
   let op: xdr.Operation;
   if (req.kind === "transfer") {
@@ -134,7 +139,7 @@ export async function buildSorobanXdr(req: BuildRequest): Promise<string> {
     .addOperation(op)
     .setTimeout(300)
     .build();
-  const prepared = await server.prepareTransaction(tx);
+  const prepared = await withTimeout(server.prepareTransaction(tx), 15_000);
   return prepared.toXDR();
 }
 
@@ -154,12 +159,23 @@ export async function sponsorAndSubmit(inner: Transaction, sponsorSecret: string
   const feeBump = TransactionBuilder.buildFeeBumpTransaction(sponsor, bumpFee, inner, Networks.TESTNET);
   feeBump.sign(sponsor);
 
-  const sent = await server.sendTransaction(feeBump);
+  let sent: Awaited<ReturnType<typeof server.sendTransaction>>;
+  try {
+    sent = await withTimeout(server.sendTransaction(feeBump), 15_000);
+  } catch {
+    throw new AppError(TIMEOUT_MESSAGE, { code: "TRANSACTION_PENDING", status: 504, uncertain: true, hash: Buffer.from(feeBump.hash()).toString("hex") });
+  }
   if (sent.status === "ERROR") {
     throw new Error(`Submission rejected: ${"see Testnet result"}`);
   }
-  for (let i = 0; i < 30; i++) {
-    const res = await server.getTransaction(sent.hash);
+  const started = Date.now();
+  for (let i = 0; i < 30 && Date.now() - started < 45_000; i++) {
+    let res: Awaited<ReturnType<typeof server.getTransaction>>;
+    try {
+      res = await withTimeout(server.getTransaction(sent.hash), 15_000);
+    } catch {
+      return { hash: sent.hash, feeBumpHash: sent.hash, status: "PENDING" };
+    }
     if (res.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) {
       let returnValue: string | undefined;
       if (res.status === rpc.Api.GetTransactionStatus.SUCCESS && res.returnValue) {
@@ -181,7 +197,7 @@ export async function sponsorAndSubmit(inner: Transaction, sponsorSecret: string
 /** Resolves the inner transaction hash so explorer links point to the user's operation. */
 async function innerHash(feeBumpHash: string): Promise<string> {
   try {
-    const record = await horizon.transactions().transaction(feeBumpHash).call();
+    const record = await withTimeout(horizon.transactions().transaction(feeBumpHash).call(), 5_000);
     return (record as unknown as { inner_transaction?: { hash: string } }).inner_transaction?.hash ?? feeBumpHash;
   } catch {
     return feeBumpHash;
