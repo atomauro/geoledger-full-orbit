@@ -19,7 +19,7 @@ export function DocsLiveTelemetry() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <StellarLogo className="h-4 w-4 text-foreground" />
+            <StellarLogo className="h-5 w-5 text-foreground" />
             Stellar Testnet · {status === "cached" ? "Cached Snapshot" : "Live RPC"}
             {snap?.ledger && <span className="font-mono">· Ledger #{snap.ledger.toLocaleString("en-US")}</span>}
           </p>
@@ -45,7 +45,7 @@ export function DocsLiveTelemetry() {
         <>
           <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tile label="Locked pure gold" value={`${formatGrams(snap.reserves.lockedPureUg, 1)} g`} hint={`${snap.reserves.parcelCount} vaulted RFID parcel`} />
-            <Tile label="Circulating GLG supply" value={<span className="inline-flex flex-wrap items-center gap-1.5"><GlgTokenLogo className="h-5 w-5" />{formatGrams(snap.reserves.circulatingUg, 2)} GLG</span>} hint="Net of redemption burns" />
+            <Tile label="Circulating GLG supply" value={<span className="inline-flex flex-wrap items-center gap-1.5"><GlgTokenLogo className="h-6 w-6" />{formatGrams(snap.reserves.circulatingUg, 2)} GLG</span>} hint="Net of redemption burns" />
             <Tile label="Solvency invariant" value={snap.reserves.solvencyRatio} hint="Locked pure gold ÷ circulating" tone="ok" />
             <Tile
               label="Price guard · XAU/USD"

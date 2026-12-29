@@ -5,6 +5,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Notifications } from "@/components/notifications";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ProtocolProvider } from "@/components/protocol-provider";
+import { OrbitPreloader } from "@/components/orbit-preloader";
 import { THEME_COLORS, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -76,6 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans antialiased">
         <ThemeProvider>
           <ProtocolProvider>
+          <OrbitPreloader />
           <SiteHeader />
           <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 lg:pb-16 md:px-6 md:pt-8">{children}</main>
           <SiteFooter />

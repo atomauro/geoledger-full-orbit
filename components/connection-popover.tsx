@@ -163,9 +163,9 @@ export function ConnectionStatusPopover() {
           )}
           <span className={`relative inline-flex h-2 w-2 rounded-full ${visual.dotClass}`} />
         </span>
-        <StellarLogo className="h-4 w-4 shrink-0" />
+        <StellarLogo className="h-5 w-5 shrink-0" />
         <span className="hidden sm:inline lg:hidden">Testnet</span>
-        <span className="hidden lg:inline">Stellar Testnet · Protocol 30</span>
+        <span className="hidden lg:inline">Stellar Testnet</span>
       </button>
 
       {open && (
@@ -193,7 +193,7 @@ export function ConnectionStatusPopover() {
               </span>
             </div>
             <div className="mt-2.5 flex items-center gap-2">
-              <StellarLogo className="h-4 w-4 text-foreground" />
+              <StellarLogo className="h-5 w-5 text-foreground" />
               <p className="text-sm font-semibold tracking-tight text-foreground">Stellar Testnet</p>
               <span className="ml-auto font-mono text-[11px] text-muted-foreground">
                 {data?.meta?.contractsCount ?? CONTRACT_LINKS.length} contracts verified

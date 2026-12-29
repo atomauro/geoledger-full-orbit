@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import {
-  ArrowRight,
   ArrowUpRight,
   Blocks,
   CheckCircle2,
@@ -17,7 +15,6 @@ import {
 } from "lucide-react";
 import { ArchitectureDiagram, FeeSplitDiagram, ParcelLifecycleDiagram, RedemptionFlowDiagram, SigningFlowDiagram } from "@/components/diagrams";
 import { DocsLiveTelemetry } from "@/components/docs-live";
-import { GithubIcon } from "@/components/brand/GithubIcon";
 import { StellarLogo } from "@/components/brand/StellarLogo";
 import { UsdcLogo } from "@/components/brand/UsdcLogo";
 import { GlgTokenLogo } from "@/components/brand/GlgTokenLogo";
@@ -96,12 +93,6 @@ export default function DocsPage() {
               <StellarLogo className="h-3.5 w-3.5" />
               stellar.toml
             </a>
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-gold/50 hover:text-foreground">
-              <GithubIcon className="h-3.5 w-3.5" /> Source repo
-            </a>
-            <Link href="/terminal" className="gold-gradient-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90">
-              Gold Terminal <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
           </div>
         </div>
 
