@@ -641,7 +641,31 @@ export function Playground() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel eyebrow="Your activity" title="Submitted Transactions">
           {results.length === 0 ? (
-            <p className="text-sm text-muted"><StellarLogo className="mr-2 inline-block h-5 w-5 align-[-0.15em]" />Your confirmed Testnet transactions will appear here with Explorer links.</p>
+            <div className="flex h-full flex-col justify-center gap-5 py-2">
+              <div className="flex flex-col items-center text-center">
+                <span className="relative mb-3 flex h-16 w-16 items-center justify-center rounded-full border border-gold/35 bg-gold/5 shadow-[inset_0_0_0_1px_rgba(184,148,58,0.08)]">
+                  <StellarLogo className="h-7 w-7 text-gold" />
+                  <GlgTokenLogo className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-full ring-2 ring-card" />
+                </span>
+                <p className="font-display text-lg font-semibold text-foreground">Ready for signed Testnet activity</p>
+                <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">Every transaction you sign appears here immediately with a verifiable Explorer link.</p>
+              </div>
+              <ol className="space-y-2">
+                {[
+                  { n: "1", title: "GLG Trustline & Authorization", detail: "AUTH_REQUIRED issuer approval + 10 GLG allocation" },
+                  { n: "2", title: "Sponsored P2P Transfer", detail: "Fee-bump sponsored (0 XLM gas) + 5-way fee split" },
+                  { n: "3", title: "Redemption Escrow", detail: "Physical delivery or USDC settlement with 7-day timelock" },
+                ].map((item) => (
+                  <li key={item.n} className="flex items-start gap-3 rounded-xl border border-border/80 bg-surface-subtle px-3 py-2.5">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-gold/10 font-mono text-[11px] font-semibold text-gold">{item.n}</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-foreground">{item.title}</span>
+                      <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{item.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           ) : (
             <ul className="space-y-3">
               {results.map((r) => (

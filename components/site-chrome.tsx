@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Atom } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-provider";
 import { GithubIcon } from "@/components/brand/GithubIcon";
 import { ConnectionStatusPopover } from "@/components/connection-popover";
@@ -114,7 +114,29 @@ export function SiteFooter() {
             <p>Institutional gold RWA · Stellar Testnet (Protocol 30)</p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-2">
+            <a
+              href="https://atomauro.com"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-gold"
+            >
+              <Atom aria-hidden="true" className="h-3.5 w-3.5" />
+              Made by Atomauro
+            </a>
+            <a
+              href="https://www.linkedin.com/in/mauricio-henao%E2%9A%9B%EF%B8%8F-844915146/"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Mauricio Henao on LinkedIn"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-gold"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 fill-current">
+                <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z" />
+              </svg>
+            </a>
+          </span>
           <a className="hover:text-gold" href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
           <Link className="hover:text-gold" href="/docs#stellar-toml">stellar.toml</Link>
           <a className="hover:text-gold" href="/api/health">API health</a>
