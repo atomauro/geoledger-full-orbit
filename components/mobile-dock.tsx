@@ -11,7 +11,7 @@ import { STELLAR_TOML } from "@/lib/stellar-toml";
 
 const dock = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/demo", label: "Terminal", icon: Terminal },
+  { href: "/terminal", label: "Terminal", icon: Terminal },
   { href: "/docs", label: "Docs", icon: BookOpen },
 ];
 

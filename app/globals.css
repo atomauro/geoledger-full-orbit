@@ -187,3 +187,102 @@ html,
 body {
   overflow-x: clip;
 }
+
+/* Mobile touch targets and spacing clear of the floating navigation. */
+@media (max-width: 1023px) {
+  button,
+  input,
+  summary,
+  a:not(p a) {
+    min-height: 44px;
+  }
+
+  a.flex {
+    min-height: 44px;
+  }
+
+  a.inline-flex {
+    min-width: 44px;
+  }
+
+  p a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    vertical-align: middle;
+  }
+
+  dd a:not(.inline-flex) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  input {
+    font-size: 16px;
+  }
+
+  summary {
+    display: list-item;
+    padding-block: 12px;
+  }
+
+  footer {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+
+  footer a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+  }
+
+  header a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  [role="dialog"] {
+    max-height: 92dvh;
+  }
+}
+
+/* Sileo notifications use the GeoLedger obsidian and gold palette. */
+section[data-sileo-viewport] {
+  z-index: 100 !important;
+  --sileo-width: min(370px, calc(100vw - 1.5rem)) !important;
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif !important;
+}
+section[data-sileo-viewport] [data-sileo-toast] {
+  background: #14110b !important;
+  border: 1px solid rgba(212, 175, 55, 0.45) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;
+  text-align: left !important;
+}
+section[data-sileo-viewport] [data-sileo-canvas] {
+  display: none !important;
+}
+section[data-sileo-viewport] [data-sileo-header] {
+  left: 0 !important;
+  transform: none !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  padding-inline: 0.875rem !important;
+}
+section[data-sileo-viewport] [data-sileo-title] {
+  text-transform: none !important;
+  color: #f5d77a !important;
+  font-size: 14px !important;
+}
+section[data-sileo-viewport] [data-sileo-description] {
+  color: #f5f5f4 !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  padding: 0.25rem 0.875rem 0.875rem !important;
+  content-visibility: visible !important;
+}
+section[data-sileo-viewport] [data-sileo-title][data-state="error"] {
+  color: #fca5a5 !important;
+}

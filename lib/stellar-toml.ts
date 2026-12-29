@@ -22,6 +22,7 @@ issuer="${GLG_ISSUER}"
 contract="${CONTRACTS.glgSac}"
 display_decimals=7
 name="GeoLedger Gold"
+image="https://orbit-geoledger.atomauro.com/glg-token.png"
 desc="Testnet gram-denominated gold asset. Supply is capped by locked pure gold and an external Proof of Reserves attestation."
 conditions="Issued on Stellar Testnet. AUTH_REQUIRED: holder trustlines are authorized by the issuer."
 is_asset_anchored=true

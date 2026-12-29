@@ -3,10 +3,10 @@
 Institutional real-world asset protocol for physical gold on Stellar. **1 GLG = 1 gram of fine gold.** Circulating GLG supply is capped by physically locked, RFID-traced gold, checked against an external Proof-of-Reserves attestation and a multi-oracle XAU/USD price guard.
 
 **Live app:** https://geoledger-full-orbit.mauro-henaog.workers.dev
-**Custom domain (DNS pending):** https://orbit-geoledger.atomauro.com
+**Custom domain:** https://orbit-geoledger.atomauro.com
 **Network:** Stellar Testnet (Protocol 30)
 
-No login, no external SaaS keys, and no wallet extension are required to try it. Judges can open the [Judge Playground](https://geoledger-full-orbit.mauro-henaog.workers.dev/demo), create a one-click demo wallet, and sign real Soroban transactions on Testnet.
+No login, no external SaaS keys, and no wallet extension are required to try it. Judges can open the [Gold Terminal](https://orbit-geoledger.atomauro.com/terminal), create a one-click demo wallet, and sign real Soroban transactions on Testnet.
 
 ## Who it is for
 
@@ -20,7 +20,7 @@ No login, no external SaaS keys, and no wallet extension are required to try it.
 | Page | Purpose |
 | --- | --- |
 | `/` | Live protocol telemetry read from Stellar Testnet: locked pure gold, external PoR, circulating GLG, solvency ratio, multi-oracle price guard, vault custody and traceability card, 5-way fee pool, redemption escrow ledger, contract IDs, and transaction log. |
-| `/demo` | Judge playground: Passkey/instant demo wallet or Stellar Wallets Kit (Freighter, LOBSTR, xBull, Albedo), one-click onboarding, sponsored P2P transfer with fee split, and redemption escrow requests. |
+| `/terminal` | Gold Terminal: Passkey/instant demo wallet or Stellar Wallets Kit (Freighter, LOBSTR, xBull, Albedo), one-click onboarding, sponsored P2P transfer with fee split, and redemption escrow requests. |
 | `/docs` | Architecture, contract IDs, security summary, and Testnet disclosures. |
 | `/.well-known/stellar.toml` | SEP-1 metadata for the GLG Testnet asset. |
 | `/api/health` | RPC health and ledger check. |

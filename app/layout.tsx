@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { MobileDock } from "@/components/mobile-dock";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { Notifications } from "@/components/notifications";
 import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 lg:pb-16 md:px-6 md:pt-8">{children}</main>
         <SiteFooter />
         <MobileDock />
+        <Notifications />
       </body>
     </html>
   );

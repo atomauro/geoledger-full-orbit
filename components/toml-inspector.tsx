@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { sileo } from "sileo";
+import { copyToast } from "./transaction-toast";
 import { Check, Copy, ExternalLink, FileText } from "lucide-react";
 import { ACCOUNTS, CONTRACTS, CUSTOM_DOMAIN, GLG_ISSUER, REPO_URL, explorer } from "@/lib/deployment";
 import { ExplorerLink, KeyValue, Panel, Pill } from "./ui";
+import { GlgTokenLogo } from "./brand/GlgTokenLogo";
+import { StellarLogo } from "./brand/StellarLogo";
 
 const RAW_PATH = "/.well-known/stellar.toml";
 
@@ -21,9 +25,11 @@ export function StellarTomlInspector({ raw, compact = false }: { raw: string; co
     try {
       await navigator.clipboard.writeText(raw);
       setCopied(true);
+      copyToast("stellar.toml copied");
       setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
+      sileo.error({ title: "Unable to copy metadata", description: "Open the raw TOML file and copy its contents manually." });
     }
   };
 
@@ -56,16 +62,26 @@ export function StellarTomlInspector({ raw, compact = false }: { raw: string; co
           </div>
         }
       >
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="mb-5 flex flex-wrap items-center gap-4 rounded-xl border border-gold/30 bg-gradient-to-r from-gold/[0.10] to-transparent p-4">
+          <GlgTokenLogo className="h-16 w-16" />
+          <div className="min-w-0 flex-1 basis-40">
+            <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">GeoLedger Gold <Pill tone="gold">GLG</Pill></p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Each GLG represents one gram of fine physical gold.</p>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-foreground">
+            <StellarLogo className="h-4 w-4" />Stellar Testnet
+          </span>
+        </div>
+        <div className="grid min-w-0 gap-5 lg:grid-cols-2">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gold">Organization</p>
             <dl>
               <KeyValue label="Name">GeoLedger</KeyValue>
               <KeyValue label="Home domain">{CUSTOM_DOMAIN}</KeyValue>
               <KeyValue label="Source">
-                <a className="text-sm text-gold hover:underline" href={REPO_URL} target="_blank" rel="noreferrer">github.com/atomauro/geoledger-full-orbit</a>
+                <a className="text-sm text-gold [overflow-wrap:anywhere] hover:underline" href={REPO_URL} target="_blank" rel="noreferrer">github.com/atomauro/geoledger-full-orbit</a>
               </KeyValue>
-              <KeyValue label="Network">Test SDF Network ; September 2015</KeyValue>
+              <KeyValue label="Network"><span className="inline-flex items-center justify-end gap-2"><StellarLogo className="h-4 w-4" />Test SDF Network ; September 2015</span></KeyValue>
               <KeyValue label="Horizon">horizon-testnet.stellar.org</KeyValue>
             </dl>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -76,7 +92,8 @@ export function StellarTomlInspector({ raw, compact = false }: { raw: string; co
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gold">Currency · GLG</p>
             <dl>
               <KeyValue label="Name">GeoLedger Gold</KeyValue>
-              <KeyValue label="Code">GLG</KeyValue>
+              <KeyValue label="Code"><span className="inline-flex items-center gap-2"><GlgTokenLogo className="h-4 w-4" />GLG</span></KeyValue>
+              <KeyValue label="Token image"><a href="/glg-token.png" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-gold hover:underline"><GlgTokenLogo className="h-5 w-5" />glg-token.png · 256 × 256</a></KeyValue>
               <KeyValue label="Issuer"><ExplorerLink href={explorer.account(GLG_ISSUER)}>{GLG_ISSUER.slice(0, 8)}…{GLG_ISSUER.slice(-6)}</ExplorerLink></KeyValue>
               <KeyValue label="SAC contract"><ExplorerLink href={explorer.contract(CONTRACTS.glgSac)}>{CONTRACTS.glgSac.slice(0, 8)}…{CONTRACTS.glgSac.slice(-6)}</ExplorerLink></KeyValue>
               <KeyValue label="Display decimals">7</KeyValue>

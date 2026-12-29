@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
+import { StellarLogo } from "./brand/StellarLogo";
 
 export type Tone = "gold" | "ok" | "warn" | "danger" | "info" | "neutral";
 
@@ -112,7 +113,7 @@ export function Stat({
 }: {
   label: string;
   value: ReactNode;
-  unit?: string;
+  unit?: ReactNode;
   hint?: ReactNode;
   icon?: LucideIcon;
   tone?: Tone;
@@ -136,7 +137,7 @@ export function Stat({
   );
 }
 
-export function ExplorerLink({ href, children, className = "" }: { href: string; children: ReactNode; className?: string }) {
+export function ExplorerLink({ href, children, className = "", branded = false }: { href: string; children: ReactNode; className?: string; branded?: boolean }) {
   return (
     <a
       href={href}
@@ -144,6 +145,7 @@ export function ExplorerLink({ href, children, className = "" }: { href: string;
       rel="noreferrer"
       className={`inline-flex items-center gap-1 font-mono text-xs text-foreground underline-offset-4 transition-colors hover:text-gold hover:underline ${className}`}
     >
+      {branded && <StellarLogo className="mr-1 h-4 w-4" />}
       {children}
       <ExternalLink aria-hidden className="h-3 w-3 shrink-0" />
     </a>

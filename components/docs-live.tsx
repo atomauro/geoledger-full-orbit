@@ -7,6 +7,8 @@ import { formatGrams, formatUsdE7, shortId } from "@/lib/format";
 import type { Snapshot } from "@/lib/snapshot-types";
 import { FeeDonut, OracleChart, SolvencyChart } from "./charts";
 import { ExplorerLink, Pill } from "./ui";
+import { GlgTokenLogo } from "./brand/GlgTokenLogo";
+import { StellarLogo } from "./brand/StellarLogo";
 
 /** Live telemetry strip ported from gold-app's TestnetTelemetryPanel, wired to /api/protocol/snapshot. */
 export function DocsLiveTelemetry() {
@@ -32,7 +34,7 @@ export function DocsLiveTelemetry() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+            <StellarLogo className="h-4 w-4 text-foreground" />
             Stellar Testnet · Live RPC
             {snap?.ledger && <span className="font-mono">· Ledger #{snap.ledger.toLocaleString("en-US")}</span>}
           </p>
@@ -61,7 +63,7 @@ export function DocsLiveTelemetry() {
         <>
           <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tile label="Locked pure gold" value={`${formatGrams(snap.reserves.lockedPureUg, 1)} g`} hint={`${snap.reserves.parcelCount} vaulted RFID parcel`} />
-            <Tile label="Circulating GLG supply" value={`${formatGrams(snap.reserves.circulatingUg, 2)} GLG`} hint="Net of redemption burns" />
+            <Tile label="Circulating GLG supply" value={<span className="inline-flex flex-wrap items-center gap-1.5"><GlgTokenLogo className="h-5 w-5" />{formatGrams(snap.reserves.circulatingUg, 2)} GLG</span>} hint="Net of redemption burns" />
             <Tile label="Solvency invariant" value={snap.reserves.solvencyRatio} hint="Locked pure gold ÷ circulating" tone="ok" />
             <Tile
               label="Price guard · XAU/USD"
@@ -101,7 +103,7 @@ export function DocsLiveTelemetry() {
               { label: "Classic GLG Issuer (home_domain set)", id: snap.issuer, href: explorer.account(snap.issuer) },
               { label: "Fee pool account", id: snap.accounts.fee_pool, href: explorer.account(snap.accounts.fee_pool) },
             ].map((item) => (
-              <div key={item.label} className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-background/40 px-3 py-2">
+              <div key={item.label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border border-border/80 bg-background/40 px-3 py-2.5 text-sm">
                 <span className="font-medium text-muted-foreground">{item.label}</span>
                 <ExplorerLink href={item.href}>{shortId(item.id, 8, 6)}</ExplorerLink>
               </div>
@@ -113,7 +115,7 @@ export function DocsLiveTelemetry() {
   );
 }
 
-function Tile({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: "ok" }) {
+function Tile({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone?: "ok" }) {
   return (
     <div className="rounded-xl border border-border/80 bg-background/40 p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>

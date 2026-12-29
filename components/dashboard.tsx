@@ -25,7 +25,10 @@ import type { Snapshot } from "@/lib/snapshot-types";
 import { GradientASCII } from "./brand/GradientASCII";
 import "./brand/GradientASCII.css";
 import { FeeDonut, FEE_COLORS, OracleChart, SolvencyChart } from "./charts";
-import { BrandLogo } from "./site-chrome";
+import { StellarLogo } from "./brand/StellarLogo";
+import { GlgTokenLogo } from "./brand/GlgTokenLogo";
+import { UsdcLogo } from "./brand/UsdcLogo";
+import { RedemptionRow, RedemptionStatus, SettlementIcon } from "./redemptions";
 import { Badge, ExplorerLink, KeyValue, Panel, Pill, Stat } from "./ui";
 
 const REFRESH_MS = 15_000;
@@ -71,16 +74,16 @@ export function Dashboard() {
       {data && (
         <>
           <ReserveStats data={data} />
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <SolvencyPanel data={data} className="lg:col-span-2" />
             <VaultCard data={data} />
           </div>
-          <div className="grid gap-6 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
             <PriceGuard data={data} className="lg:col-span-3" />
             <FeeSplit data={data} className="lg:col-span-2" />
           </div>
           <EscrowLedger data={data} />
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ContractsCard data={data} />
             <TransactionsCard data={data} />
           </div>
@@ -113,32 +116,21 @@ function Hero({ data }: { data: Snapshot | null }) {
       <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#060402]/95 via-[#060402]/70 to-[#060402]/35" />
       <div className="pointer-events-none relative z-10 grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.35fr_1fr] lg:items-center lg:p-10">
         <div>
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-gold/35 bg-[#120d05]/80 backdrop-blur-md">
-              <BrandLogo size={28} />
-            </span>
-            <div>
-              <p className="text-base font-semibold tracking-tight text-[#fff4cc]">
-                Geo<span className="text-gold">Ledger</span>
-              </p>
-              <p className="font-mono text-xs uppercase tracking-widest text-gold/80">Institutional gold assets</p>
-            </div>
-          </div>
-          <div className="mt-6 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Pill tone="ok" dot>Live on-chain telemetry</Pill>
-            <Pill tone="gold">{data?.network ?? "Stellar Testnet (Protocol 30)"}</Pill>
+            <Pill tone="gold"><StellarLogo className="h-3.5 w-3.5" />{data?.network ?? "Stellar Testnet (Protocol 30)"}</Pill>
             {data?.ledger && <Pill tone="neutral">Ledger #{data.ledger.toLocaleString("en-US")}</Pill>}
           </div>
           <h1 className="mt-4 max-w-2xl text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl">
             From the vault to the <span className="gold-text">digital gram</span>, settled on Stellar.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
-            GLG is a gram-denominated gold asset whose supply is capped by locked, RFID-traced bullion. Reserve governance,
+            <span className="mb-3 flex items-center gap-2 font-medium text-gold-bright"><GlgTokenLogo className="h-5 w-5" />GLG · 1 token = 1 gram of gold</span>GLG is a gram-denominated gold asset whose supply is capped by locked, RFID-traced bullion. Reserve governance,
             a multi-oracle price guard, programmable fee splits, and a timelocked redemption escrow all run as Soroban
             contracts you can inspect and transact with.
           </p>
           <div className="pointer-events-auto mt-7 flex flex-wrap gap-3">
-            <Link href="/demo" className="gold-gradient-btn inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-opacity hover:opacity-90">
+            <Link href="/terminal" className="gold-gradient-btn inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-opacity hover:opacity-90">
               Open the Gold Terminal
               <ArrowRight className="h-4 w-4" />
             </Link>
@@ -155,9 +147,9 @@ function Hero({ data }: { data: Snapshot | null }) {
               "Create an Instant Passkey Account or connect Freighter, LOBSTR, xBull, or Albedo.",
               "Get onboarded: Friendbot XLM, GLG trustline, issuer authorization, 10 GLG.",
               "Send a sponsored P2P transfer and watch the 5-way fee split update.",
-              "Open a redemption escrow for physical delivery or USDC settlement.",
+              <>Open a redemption escrow for physical delivery or <UsdcLogo className="mx-0.5 h-3.5 w-3.5" />USDC settlement.</>,
             ].map((text, i) => (
-              <li key={text} className="flex gap-3">
+              <li key={i} className="flex gap-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-gold/40 bg-gold/10 text-sm font-semibold text-gold">{i + 1}</span>
                 <span>{text}</span>
               </li>
@@ -185,7 +177,7 @@ function ReserveStats({ data }: { data: Snapshot }) {
     <div className="geo-stagger grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
       <Stat label="Locked pure gold" value={formatGrams(r.lockedPureUg)} unit="g" hint={`${r.parcelCount} vaulted parcel · RFID traced`} icon={Lock} />
       <Stat label="External PoR enforcement" value={formatGrams(r.externalAuditedPorUg, 0)} unit="g audited" hint={r.enforceExternalPor ? "Enforced on-chain" : "Not enforced"} icon={FileCheck2} tone="info" />
-      <Stat label="Circulating GLG" value={formatGrams(r.circulatingUg, 2)} unit="GLG" hint={r.paused ? "Protocol paused" : "Net supply minted on Stellar"} icon={Coins} />
+      <Stat label="Circulating GLG" value={formatGrams(r.circulatingUg, 2)} unit={<span className="inline-flex items-center gap-1.5"><GlgTokenLogo className="h-4 w-4" />GLG</span>} hint={r.paused ? "Protocol paused" : "Net supply minted on Stellar"} icon={Coins} />
       <Stat label="Solvency ratio" value={r.solvencyRatio} hint="Locked pure gold ÷ circulating GLG" icon={ShieldCheck} tone="ok" />
     </div>
   );
@@ -321,7 +313,7 @@ function VaultCard({ data, className }: { data: Snapshot; className?: string }) 
         <KeyValue label="RFID hash"><span className="font-mono text-xs" title={v.rfidHash}>{shortId(v.rfidHash, 10, 8)}</span></KeyValue>
         <KeyValue label="Vault ID"><span className="font-mono text-xs" title={v.vaultId}>{shortId(v.vaultId, 10, 8)}</span></KeyValue>
         <KeyValue label="Evidence SHA-256"><span className="font-mono text-xs" title={v.evidenceSha256}>{shortId(v.evidenceSha256, 10, 8)}</span></KeyValue>
-        <KeyValue label={<span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-gold" />Vault traceability root</span>}>
+        <KeyValue label={<span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-gold" /> Vault traceability root</span>}>
           <span className="font-mono text-xs" title={v.traceability.merkleRoot ?? ""}>{v.traceability.merkleRoot ? shortId(v.traceability.merkleRoot, 10, 8) : "—"}</span>
         </KeyValue>
         <KeyValue label="Daily root anchor">
@@ -364,7 +356,7 @@ function FeeSplit({ data, className }: { data: Snapshot; className?: string }) {
       </ul>
       <p className="mt-4 text-sm text-muted-foreground">
         Read from <ExplorerLink href={explorer.contract(data.contracts.glgSacController)}>GlgSacController</ExplorerLink> · fee pool account{" "}
-        <ExplorerLink href={explorer.account(data.accounts.fee_pool)}>{shortId(data.accounts.fee_pool)}</ExplorerLink> holds {data.balances.fee_pool} GLG.
+        <ExplorerLink href={explorer.account(data.accounts.fee_pool)}>{shortId(data.accounts.fee_pool)}</ExplorerLink> holds <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-foreground"><GlgTokenLogo className="h-4 w-4" />{data.balances.fee_pool} GLG</span>.
       </p>
     </Panel>
   );
@@ -386,7 +378,11 @@ function EscrowLedger({ data }: { data: Snapshot }) {
         </div>
       }
     >
-      <div className="overflow-x-auto rounded-xl border border-border/80">
+      <ul className="space-y-2 md:hidden" aria-label="Redemption escrow ledger">
+        {e.redemptions.map((r) => <RedemptionRow key={r.id} redemption={r} />)}
+      </ul>
+      {e.redemptions.length === 0 && <p className="text-sm text-muted-foreground md:hidden">No redemptions yet.</p>}
+      <div className="hidden overflow-x-auto rounded-xl border border-border/80 md:block">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
@@ -404,10 +400,10 @@ function EscrowLedger({ data }: { data: Snapshot }) {
               <tr key={r.id} className="border-t border-border/60">
                 <td className="px-4 py-2.5 font-mono text-gold">#{r.id}</td>
                 <td className="px-4 py-2.5"><ExplorerLink href={explorer.account(r.user)}>{shortId(r.user)}</ExplorerLink></td>
-                <td className="px-4 py-2.5 text-right font-mono">{formatGrams(r.amountUg, 3)} g</td>
-                <td className="px-4 py-2.5">{r.settlement}</td>
+                <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono"><span className="inline-flex items-center justify-end gap-2"><GlgTokenLogo className="h-4 w-4" />{formatGrams(r.amountUg, 3)} g</span></td>
+                <td className="px-4 py-2.5"><span className="inline-flex items-center gap-2.5 whitespace-nowrap"><SettlementIcon settlement={r.settlement} size="sm" />{r.settlement}</span></td>
                 <td className="px-4 py-2.5">
-                  <Badge tone={r.status === "Fulfilled" ? "green" : r.status === "Pending" ? "blue" : "neutral"}>{r.status === "Pending" ? "Open" : r.status}</Badge>
+                  <RedemptionStatus status={r.status} />
                 </td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatTimestamp(r.requestedAt)}</td>
                 <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.receiptHash ? shortId(r.receiptHash, 8, 6) : "—"}</td>
@@ -428,11 +424,11 @@ function ContractsCard({ data }: { data: Snapshot }) {
     { name: "GLG Stellar Asset Contract", id: data.contracts.glgSac, hash: "" },
   ];
   return (
-    <Panel icon={Boxes} eyebrow="Deployments" title="Contracts on Stellar Testnet">
+    <Panel icon={Boxes} eyebrow="Deployments" title="Contracts on Stellar Testnet" action={<span className="inline-flex items-center gap-2 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-foreground"><StellarLogo className="h-4 w-4" />Stellar Testnet</span>}>
       <ul className="space-y-2.5">
         {rows.map((row) => (
           <li key={row.id} className="rounded-xl border border-border/80 bg-background/40 p-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
               <span className="text-sm font-medium text-foreground">{row.name}</span>
               <ExplorerLink href={explorer.contract(row.id)}>{shortId(row.id, 8, 6)}</ExplorerLink>
             </div>
@@ -440,7 +436,7 @@ function ContractsCard({ data }: { data: Snapshot }) {
           </li>
         ))}
         <li className="rounded-xl border border-border/80 bg-background/40 p-3">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
             <span className="text-sm font-medium text-foreground">GLG issuer · AUTH_REQUIRED</span>
             <ExplorerLink href={explorer.account(data.issuer)}>{shortId(data.issuer, 8, 6)}</ExplorerLink>
           </div>
@@ -453,7 +449,7 @@ function ContractsCard({ data }: { data: Snapshot }) {
 function TransactionsCard({ data }: { data: Snapshot }) {
   const recent = [...data.transactions].reverse();
   return (
-    <Panel icon={Receipt} eyebrow="Verification" title="On-chain Transaction Log" action={<Pill tone="neutral" icon={Activity}>{recent.length} transactions</Pill>}>
+    <Panel icon={Receipt} eyebrow="Verification" title="On-chain Transaction Log" action={<Pill tone="neutral" icon={Activity}>{recent.length} transactions</Pill>} description={<span className="inline-flex items-center gap-2"><StellarLogo className="h-4 w-4 text-foreground" />Select a transaction to verify it on Stellar Expert.</span>}>
       <ul className="scrollbar-thin max-h-[420px] space-y-1 overflow-y-auto pr-1">
         {recent.map((t) => (
           <li key={t.hash} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-secondary/60">

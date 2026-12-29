@@ -90,6 +90,9 @@ const worker = {
     globalThis.__GEOLEDGER_ENV__ = env;
     const url = new URL(request.url);
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : url.pathname;
+    if (path === "/demo" || path === "/demo.html") {
+      return withHeaders(new Response(null, { status: 308, headers: { Location: "/terminal" + url.search } }));
+    }
     const route = routes[path];
     if (route) {
       if (request.method === "OPTIONS") return withHeaders(new Response(null, { status: 204 }));

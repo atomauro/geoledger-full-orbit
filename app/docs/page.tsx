@@ -18,7 +18,9 @@ import {
 import { ArchitectureDiagram, FeeSplitDiagram, ParcelLifecycleDiagram, RedemptionFlowDiagram, SigningFlowDiagram } from "@/components/diagrams";
 import { DocsLiveTelemetry } from "@/components/docs-live";
 import { GithubIcon } from "@/components/brand/GithubIcon";
-import { BrandLogo } from "@/components/site-chrome";
+import { StellarLogo } from "@/components/brand/StellarLogo";
+import { UsdcLogo } from "@/components/brand/UsdcLogo";
+import { GlgTokenLogo } from "@/components/brand/GlgTokenLogo";
 import { StellarTomlInspector } from "@/components/toml-inspector";
 import { STELLAR_TOML } from "@/lib/stellar-toml";
 import { ACCOUNTS, CONTRACTS, CUSTOM_DOMAIN, GLG_ISSUER, REPO_URL, TRANSACTIONS, WASM_HASHES, explorer } from "@/lib/deployment";
@@ -81,24 +83,23 @@ export default function DocsPage() {
       <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-gold/35 bg-gold/10">
-              <BrandLogo size={28} />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-white/[0.04] text-foreground">
+              <StellarLogo className="h-5 w-5" />
             </span>
-            <div>
-              <p className="text-sm font-bold leading-tight">
-                Geo<span className="text-gold">Ledger</span> Architecture &amp; Stellar Docs
-              </p>
-              <p className="text-sm text-muted-foreground">Protocol documentation · Stellar Testnet · Protocol 30</p>
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-bold leading-tight">Protocol documentation</p>
+              <p className="text-sm leading-snug text-muted-foreground">Stellar Testnet · Protocol 30</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <a href="#stellar-toml" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:border-gold/50 hover:text-foreground">
+            <a href="#stellar-toml" className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:border-gold/50 hover:text-foreground">
+              <StellarLogo className="h-3.5 w-3.5" />
               stellar.toml
             </a>
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-gold/50 hover:text-foreground">
               <GithubIcon className="h-3.5 w-3.5" /> Source repo
             </a>
-            <Link href="/demo" className="gold-gradient-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90">
+            <Link href="/terminal" className="gold-gradient-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90">
               Gold Terminal <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -115,7 +116,7 @@ export default function DocsPage() {
           Verified Gold Liquidity &amp; On-Chain Proof-of-Reserve on Stellar
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          GeoLedger digitizes RFID-traced physical gold held in custody into <strong className="text-foreground">GLG (1 GLG = 1 g fine physical gold)</strong>{" "}
+          GeoLedger digitizes RFID-traced physical gold held in custody into <strong className="font-semibold text-foreground"><GlgTokenLogo className="mr-1.5 h-4 w-4" />GLG (1 GLG = 1 g fine physical gold)</strong>{" "}
           through native Soroban Proof-of-Reserve enforcement (<code className="font-mono text-xs">ReserveGovernor</code>), a regulated Stellar Asset
           Contract (<code className="font-mono text-xs">GlgSacController</code>), and a timelocked redemption escrow (<code className="font-mono text-xs">RedemptionEscrow</code>).
         </p>
@@ -142,7 +143,7 @@ export default function DocsPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {contracts.map((c) => (
           <Panel key={c.id} icon={FileCode2} eyebrow="Soroban contract" title={c.name} description={c.pkg}>
-            <p className="text-sm leading-relaxed text-muted-foreground">{c.text}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{c.text.split(/(USDC)/).map((part, i) => part === "USDC" ? <span key={i} className="whitespace-nowrap"><UsdcLogo className="mr-1 h-4 w-4" />USDC</span> : part)}</p>
             <dl className="mt-4">
               <KeyValue label="Contract"><ExplorerLink href={explorer.contract(c.id)}>{shortId(c.id, 8, 6)}</ExplorerLink></KeyValue>
               <KeyValue label="WASM SHA-256"><span className="font-mono text-xs" title={c.wasm}>{shortId(c.wasm, 8, 6)}</span></KeyValue>
@@ -161,6 +162,16 @@ export default function DocsPage() {
         </Panel>
         <Panel icon={Timer} eyebrow="Redemption" title="Redemption escrow flow">
           <RedemptionFlowDiagram />
+          <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-background/40 p-3">
+              <GlgTokenLogo className="h-8 w-8" />
+              <div><p className="text-sm font-semibold text-foreground">Physical delivery</p><p className="mt-1 text-sm text-muted-foreground">1 GLG = 1 g fine gold</p></div>
+            </div>
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-background/40 p-3">
+              <UsdcLogo className="h-8 w-8" />
+              <div><p className="text-sm font-semibold text-foreground">USDC settlement</p><p className="mt-1 text-sm text-muted-foreground">Redeem GLG for digital dollars</p></div>
+            </div>
+          </div>
         </Panel>
       </div>
 
@@ -169,10 +180,10 @@ export default function DocsPage() {
       </Panel>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel eyebrow="Asset" title="GLG on Stellar Testnet">
+        <Panel eyebrow="Asset" title="GLG on Stellar Testnet" action={<GlgTokenLogo className="h-8 w-8" />}>
           <dl>
-            <KeyValue label="Network">Stellar Testnet (Protocol 30)</KeyValue>
-            <KeyValue label="Unit">1 GLG = 1 gram of fine gold</KeyValue>
+            <KeyValue label="Network"><span className="inline-flex items-center justify-end gap-2"><StellarLogo className="h-4 w-4" />Stellar Testnet (Protocol 30)</span></KeyValue>
+            <KeyValue label="Unit"><span className="inline-flex items-center justify-end gap-2"><GlgTokenLogo className="h-4 w-4" />1 GLG = 1 gram of fine gold</span></KeyValue>
             <KeyValue label="Issuer"><ExplorerLink href={explorer.account(GLG_ISSUER)}>{shortId(GLG_ISSUER, 8, 6)}</ExplorerLink></KeyValue>
             <KeyValue label="Issuer flags">AUTH_REQUIRED · AUTH_REVOCABLE · CLAWBACK</KeyValue>
             <KeyValue label="SAC"><ExplorerLink href={explorer.contract(CONTRACTS.glgSac)}>{shortId(CONTRACTS.glgSac, 8, 6)}</ExplorerLink></KeyValue>
@@ -183,16 +194,16 @@ export default function DocsPage() {
           </dl>
         </Panel>
 
-        <Panel icon={Workflow} eyebrow="Standards" title="Stellar ecosystem standards">
+        <Panel eyebrow="Standards" title="Stellar ecosystem standards" action={<StellarLogo className="h-5 w-5 text-foreground" />}>
           <div className="space-y-2.5">
             {SEPS.map((row) => (
               <a key={row.std} href={row.href} target={row.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="flex items-start justify-between gap-3 rounded-xl border border-border bg-background/40 p-3 text-xs transition-colors hover:border-gold/40">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-bold text-foreground">{row.std}</span>
-                    <span className="rounded-full bg-gold/15 px-2 py-0.5 text-sm font-semibold text-gold">{row.scope}</span>
+                    <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">{row.scope}</span>
                   </div>
-                  <p className="mt-1 leading-relaxed text-muted-foreground">{row.usage}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{row.usage}</p>
                 </div>
                 <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               </a>
@@ -217,11 +228,11 @@ export default function DocsPage() {
 
       <StellarTomlInspector raw={STELLAR_TOML} />
 
-      <Panel eyebrow="Verification" title="Key Testnet transactions">
+      <Panel eyebrow="Verification" title="Key Testnet transactions" description={<span className="inline-flex items-center gap-2"><StellarLogo className="h-4 w-4 text-foreground" />Verify each transaction on Stellar Expert.</span>}>
         <ul className="divide-y divide-border/60">
           {highlights.map((t) => (
-            <li key={t.hash} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-              <span className="text-foreground/90">{t.step.replace(/^demo_user_/, "holder_").replace(/_/g, " ")}</span>
+            <li key={t.hash} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-3 text-sm">
+              <span className="min-w-0 text-foreground/90 first-letter:uppercase">{t.step.replace(/^demo_user_/, "holder_").replace(/_/g, " ")}</span>
               <ExplorerLink href={explorer.tx(t.hash)}>{shortId(t.hash, 10, 8)}</ExplorerLink>
             </li>
           ))}
