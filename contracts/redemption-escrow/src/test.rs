@@ -1,0 +1,380 @@
+#![cfg(test)]
+extern crate std;
+
+use soroban_sdk::{
+    testutils::{Address as _, IssuerFlags, Ledger as _},
+    token::{StellarAssetClient, TokenClient},
+    vec, Address, BytesN, Env,
+};
+
+use glg_sac_controller::{GlgSacController, GlgSacControllerClient};
+use reserve_governor::{ReserveGovernor, ReserveGovernorClient};
+
+use crate::{Error, RedemptionEscrow, RedemptionEscrowClient, RedemptionStatus, SettlementMode};
+
+const T0: u64 = 1_798_000_000;
+const TIMELOCK: u64 = 7 * 86_400;
+const XAU: i128 = 26_500_000_000;
+const GRAM: i128 = 1_000_000;
+
+struct Fx<'a> {
+    #[allow(dead_code)]
+    env: &'a Env,
+    escrow: RedemptionEscrowClient<'a>,
+    escrow_id: Address,
+    gov: ReserveGovernorClient<'a>,
+    ctrl: GlgSacControllerClient<'a>,
+    token: TokenClient<'a>,
+    operator: Address,
+    user: Address,
+    other: Address,
+    oracles: [Address; 3],
+}
+
+fn h(env: &Env, seed: u8) -> BytesN<32> {
+    BytesN::from_array(env, &[seed; 32])
+}
+
+fn setup(env: &Env) -> Fx<'_> {
+    env.mock_all_auths();
+    env.ledger().set_timestamp(T0);
+
+    let admin = Address::generate(env);
+    let vault_op = Address::generate(env);
+    let custodian = Address::generate(env);
+    let governor = Address::generate(env);
+    let auditor = Address::generate(env);
+    let officer = Address::generate(env);
+    let treasury = Address::generate(env);
+    let fee_pool = Address::generate(env);
+    let user = Address::generate(env);
+    let other = Address::generate(env);
+
+    let sac = env.register_stellar_asset_contract_v2(admin.clone());
+    sac.issuer().set_flag(IssuerFlags::RequiredFlag);
+    sac.issuer().set_flag(IssuerFlags::RevocableFlag);
+    sac.issuer().set_flag(IssuerFlags::ClawbackEnabledFlag);
+    let sac_addr = sac.address();
+    let sac_admin = StellarAssetClient::new(env, &sac_addr);
+    let token = TokenClient::new(env, &sac_addr);
+
+    let gov_id = env.register(
+        ReserveGovernor,
+        (&admin, &vault_op, &custodian, &governor, &auditor),
+    );
+    let gov = ReserveGovernorClient::new(env, &gov_id);
+    let oracles = [
+        Address::generate(env),
+        Address::generate(env),
+        Address::generate(env),
+    ];
+    for o in oracles.iter() {
+        gov.register_oracle(o);
+        gov.submit_oracle_price(o, &XAU, &T0);
+    }
+
+    let ctrl_id = env.register(GlgSacController, (&admin, &governor, &officer, &sac_addr));
+    let ctrl = GlgSacControllerClient::new(env, &ctrl_id);
+    sac_admin.set_admin(&ctrl_id);
+    ctrl.set_reserve_governor(&gov_id);
+    gov.set_controller(&ctrl_id);
+
+    let escrow_id = env.register(
+        RedemptionEscrow,
+        (&admin, &vault_op, &sac_addr, &ctrl_id, &gov_id, &TIMELOCK),
+    );
+    let escrow = RedemptionEscrowClient::new(env, &escrow_id);
+    ctrl.set_redemption_escrow(&escrow_id);
+    ctrl.set_ramp_config(&admin, &fee_pool, &50, &30);
+
+    // Lock 1,000 g of pilot gold and mint 500 g GLG to treasury.
+    let rfid = h(env, 1);
+    gov.register_scan(
+        &vault_op,
+        &rfid,
+        &h(env, 2),
+        &(1_000 * GRAM),
+        &10_000,
+        &h(env, 3),
+        &h(env, 4),
+        &h(env, 5),
+    );
+    gov.confirm_assignment(&custodian, &rfid, &h(env, 6));
+    gov.lock_parcels(&governor, &vec![env, rfid], &h(env, 7));
+
+    ctrl.authorize_system_accounts(&vec![
+        env,
+        treasury.clone(),
+        fee_pool.clone(),
+        user.clone(),
+        other.clone(),
+        escrow_id.clone(),
+        ctrl_id.clone(),
+    ]);
+    ctrl.mint(&treasury, &(500 * GRAM));
+    token.transfer(&treasury, &user, &(200 * GRAM * 10));
+    token.transfer(&treasury, &other, &(100 * GRAM * 10));
+
+    Fx {
+        env,
+        escrow,
+        escrow_id,
+        gov,
+        ctrl,
+        token,
+        operator: vault_op,
+        user,
+        other,
+        oracles,
+    }
+}
+
+fn stroops(ug: i128) -> i128 {
+    ug * 10
+}
+
+#[test]
+fn request_locks_glg_in_escrow() {
+    let env = Env::default();
+    let f = setup(&env);
+    let before = f.token.balance(&f.user);
+
+    let id = f.escrow.request_redemption(
+        &f.user,
+        &(50 * GRAM),
+        &h(&env, 20),
+        &SettlementMode::PhysicalDelivery,
+    );
+    assert_eq!(id, 1);
+    assert_eq!(f.token.balance(&f.user), before - stroops(50 * GRAM));
+    assert_eq!(f.token.balance(&f.escrow_id), stroops(50 * GRAM));
+
+    let r = f.escrow.get_redemption(&id).unwrap();
+    assert_eq!(r.status, RedemptionStatus::Pending);
+    assert_eq!(r.amount_ug, 50 * GRAM);
+    assert_eq!(r.expires_at, T0 + TIMELOCK);
+    assert_eq!(r.settlement_mode, SettlementMode::PhysicalDelivery);
+
+    let stats = f.escrow.get_escrow_stats();
+    assert_eq!(stats.pending_count, 1);
+    assert_eq!(stats.pending_ug, 50 * GRAM);
+    assert_eq!(stats.escrow_balance_ug, 50 * GRAM);
+    assert_eq!(f.escrow.list_user_redemptions(&f.user).len(), 1);
+}
+
+#[test]
+fn fulfill_burns_escrowed_glg_and_updates_supply() {
+    let env = Env::default();
+    let f = setup(&env);
+    let supply_before = f.ctrl.get_supply_state().1;
+    let id = f.escrow.request_redemption(
+        &f.user,
+        &(40 * GRAM),
+        &h(&env, 21),
+        &SettlementMode::UsdcSettlement,
+    );
+
+    f.escrow.fulfill_redemption(&f.operator, &id, &h(&env, 30));
+
+    let r = f.escrow.get_redemption(&id).unwrap();
+    assert_eq!(r.status, RedemptionStatus::Fulfilled);
+    assert_eq!(r.receipt_hash, h(&env, 30));
+    assert_eq!(f.token.balance(&f.escrow_id), 0);
+    assert_eq!(f.ctrl.get_supply_state().1, supply_before - 40 * GRAM);
+
+    let stats = f.escrow.get_escrow_stats();
+    assert_eq!(stats.fulfilled_count, 1);
+    assert_eq!(stats.fulfilled_ug, 40 * GRAM);
+    assert_eq!(stats.pending_count, 0);
+    assert_eq!(stats.escrow_balance_ug, 0);
+
+    assert_eq!(
+        f.escrow
+            .try_fulfill_redemption(&f.operator, &id, &h(&env, 31)),
+        Err(Ok(Error::RedemptionNotPending))
+    );
+}
+
+#[test]
+fn expired_redemption_refunds_full_amount_to_holder() {
+    let env = Env::default();
+    let f = setup(&env);
+    let before = f.token.balance(&f.user);
+    let supply_before = f.ctrl.get_supply_state().1;
+    let id = f.escrow.request_redemption(
+        &f.user,
+        &(25 * GRAM),
+        &h(&env, 22),
+        &SettlementMode::PhysicalDelivery,
+    );
+
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.user, &id),
+        Err(Ok(Error::TimelockNotExpired))
+    );
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.other, &id),
+        Err(Ok(Error::Unauthorized))
+    );
+
+    env.ledger().set_timestamp(T0 + TIMELOCK);
+    f.escrow.cancel_expired_redemption(&f.user, &id);
+
+    assert_eq!(f.token.balance(&f.user), before);
+    assert_eq!(f.token.balance(&f.escrow_id), 0);
+    assert_eq!(f.ctrl.get_supply_state().1, supply_before);
+    let r = f.escrow.get_redemption(&id).unwrap();
+    assert_eq!(r.status, RedemptionStatus::Cancelled);
+
+    let stats = f.escrow.get_escrow_stats();
+    assert_eq!(stats.cancelled_count, 1);
+    assert_eq!(stats.refunded_ug, 25 * GRAM);
+
+    assert_eq!(
+        f.escrow
+            .try_fulfill_redemption(&f.operator, &id, &h(&env, 32)),
+        Err(Ok(Error::RedemptionNotPending))
+    );
+}
+
+#[test]
+fn fulfillment_is_restricted_to_vault_operator() {
+    let env = Env::default();
+    let f = setup(&env);
+    let id = f.escrow.request_redemption(
+        &f.user,
+        &(10 * GRAM),
+        &h(&env, 23),
+        &SettlementMode::PhysicalDelivery,
+    );
+    assert_eq!(
+        f.escrow.try_fulfill_redemption(&f.other, &id, &h(&env, 33)),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(
+        f.escrow
+            .try_fulfill_redemption(&f.operator, &id, &h(&env, 0)),
+        Err(Ok(Error::InvalidReceipt))
+    );
+    assert_eq!(
+        f.escrow
+            .try_fulfill_redemption(&f.operator, &99, &h(&env, 33)),
+        Err(Ok(Error::RedemptionNotFound))
+    );
+}
+
+#[test]
+fn request_validation_and_pause() {
+    let env = Env::default();
+    let f = setup(&env);
+    assert_eq!(
+        f.escrow.try_request_redemption(
+            &f.user,
+            &0,
+            &h(&env, 24),
+            &SettlementMode::PhysicalDelivery
+        ),
+        Err(Ok(Error::InvalidAmount))
+    );
+    assert_eq!(
+        f.escrow.try_request_redemption(
+            &f.user,
+            &GRAM,
+            &h(&env, 0),
+            &SettlementMode::PhysicalDelivery
+        ),
+        Err(Ok(Error::InvalidVault))
+    );
+    assert!(f
+        .escrow
+        .try_request_redemption(
+            &f.user,
+            &(1_000 * GRAM),
+            &h(&env, 24),
+            &SettlementMode::PhysicalDelivery
+        )
+        .is_err());
+
+    f.escrow.set_paused(&true);
+    assert_eq!(
+        f.escrow.try_request_redemption(
+            &f.user,
+            &GRAM,
+            &h(&env, 24),
+            &SettlementMode::PhysicalDelivery
+        ),
+        Err(Ok(Error::Paused))
+    );
+}
+
+#[test]
+fn price_guard_breaker_blocks_new_redemptions() {
+    let env = Env::default();
+    let f = setup(&env);
+    f.gov
+        .submit_oracle_price(&f.oracles[2], &(XAU + XAU / 10), &T0);
+    assert!(f
+        .escrow
+        .try_request_redemption(
+            &f.user,
+            &(5 * GRAM),
+            &h(&env, 25),
+            &SettlementMode::PhysicalDelivery
+        )
+        .is_err());
+    assert_eq!(f.token.balance(&f.escrow_id), 0);
+}
+
+#[test]
+fn multiple_redemptions_are_tracked_per_user() {
+    let env = Env::default();
+    let f = setup(&env);
+    let a = f.escrow.request_redemption(
+        &f.user,
+        &(5 * GRAM),
+        &h(&env, 26),
+        &SettlementMode::PhysicalDelivery,
+    );
+    let b = f.escrow.request_redemption(
+        &f.other,
+        &(7 * GRAM),
+        &h(&env, 27),
+        &SettlementMode::UsdcSettlement,
+    );
+    let c = f.escrow.request_redemption(
+        &f.user,
+        &(3 * GRAM),
+        &h(&env, 28),
+        &SettlementMode::PhysicalDelivery,
+    );
+    assert_eq!((a, b, c), (1, 2, 3));
+
+    f.escrow.fulfill_redemption(&f.operator, &a, &h(&env, 40));
+
+    let mine = f.escrow.list_user_redemptions(&f.user);
+    assert_eq!(mine.len(), 2);
+    assert_eq!(mine.get(0).unwrap().status, RedemptionStatus::Fulfilled);
+    assert_eq!(mine.get(1).unwrap().id, c);
+    assert_eq!(f.escrow.list_user_redemptions(&f.other).len(), 1);
+
+    let all = f.escrow.list_redemptions(&1, &10);
+    assert_eq!(all.len(), 3);
+
+    let stats = f.escrow.get_escrow_stats();
+    assert_eq!(stats.total_requests, 3);
+    assert_eq!(stats.pending_count, 2);
+    assert_eq!(stats.pending_ug, 10 * GRAM);
+    assert_eq!(stats.escrow_balance_ug, 10 * GRAM);
+}
+
+#[test]
+fn timelock_configuration_bounds() {
+    let env = Env::default();
+    let f = setup(&env);
+    assert_eq!(
+        f.escrow.try_set_timelock(&60),
+        Err(Ok(Error::InvalidTimelock))
+    );
+    f.escrow.set_timelock(&86_400);
+    assert_eq!(f.escrow.get_escrow_stats().timelock_secs, 86_400);
+}

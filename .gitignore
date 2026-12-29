@@ -1,0 +1,26 @@
+# Build output
+target/
+**/target/
+node_modules/
+.next/
+out/
+
+# Secrets and local key stores
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secret*
+*keys*/
+.stellar/
+stellar-config/
+identity/
+env.testnet.json
+
+# Test snapshots are committed for reproducibility
+!**/test_snapshots/**
+
+# OS / editor
+.DS_Store
+*.log

@@ -1,0 +1,18 @@
+[package]
+name = "redemption-escrow"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+reserve-governor = { path = "../reserve-governor", features = ["testutils"] }
+glg-sac-controller = { path = "../glg-sac-controller" }
