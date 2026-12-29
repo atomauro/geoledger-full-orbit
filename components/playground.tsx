@@ -1,5 +1,7 @@
 "use client";
 
+import { ComplianceFlagBadge } from "./compliance-flag";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Fingerprint, LoaderCircle } from "lucide-react";
@@ -515,7 +517,7 @@ export function Playground() {
                       <span className="sr-only">{step.done ? " — completed" : active ? " — current step" : " — upcoming"}</span>
                     </span>
                     <span className="block text-sm leading-relaxed text-muted-foreground">
-                      {i === 2 ? <>Issuer authorizes your trustline (<span className="whitespace-nowrap font-mono text-xs">AUTH_REQUIRED</span>)</> : step.description}
+                      {i === 2 ? <>Issuer authorizes your trustline (<ComplianceFlagBadge flag="AUTH_REQUIRED" className="text-xs" />)</> : step.description}
                     </span>
                   </span>
                   {active && (

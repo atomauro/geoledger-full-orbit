@@ -1,3 +1,4 @@
+import { ComplianceFlagBadge } from "@/components/compliance-flag";
 import type { Metadata } from "next";
 import {
   ArrowUpRight,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { ArchitectureDiagram, FeeSplitDiagram, ParcelLifecycleDiagram, RedemptionFlowDiagram, SigningFlowDiagram } from "@/components/diagrams";
 import { DocsLiveTelemetry } from "@/components/docs-live";
+import { IotCustodyBridge } from "@/components/iot-custody-dialog";
 import { StellarLogo } from "@/components/brand/StellarLogo";
 import { UsdcLogo } from "@/components/brand/UsdcLogo";
 import { GlgTokenLogo } from "@/components/brand/GlgTokenLogo";
@@ -93,6 +95,7 @@ export default function DocsPage() {
               <StellarLogo className="h-3.5 w-3.5" />
               stellar.toml
             </a>
+            <IotCustodyBridge />
           </div>
         </div>
 
@@ -176,7 +179,7 @@ export default function DocsPage() {
             <KeyValue label="Network"><span className="inline-flex items-center justify-end gap-2"><StellarLogo className="h-4 w-4" />Stellar Testnet (Protocol 30)</span></KeyValue>
             <KeyValue label="Unit"><span className="inline-flex items-center justify-end gap-2"><GlgTokenLogo className="h-4 w-4" />1 GLG = 1 gram of fine gold</span></KeyValue>
             <KeyValue label="Issuer"><ExplorerLink href={explorer.account(GLG_ISSUER)}>{shortId(GLG_ISSUER, 8, 6)}</ExplorerLink></KeyValue>
-            <KeyValue label="Issuer flags">AUTH_REQUIRED · AUTH_REVOCABLE · CLAWBACK</KeyValue>
+            <KeyValue label="Issuer flags"><span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1"><ComplianceFlagBadge flag="AUTH_REQUIRED" /><span aria-hidden="true">·</span><ComplianceFlagBadge flag="AUTH_REVOCABLE" /><span aria-hidden="true">·</span><ComplianceFlagBadge flag="AUTH_CLAWBACK_ENABLED" label="CLAWBACK" /></span></KeyValue>
             <KeyValue label="SAC"><ExplorerLink href={explorer.contract(CONTRACTS.glgSac)}>{shortId(CONTRACTS.glgSac, 8, 6)}</ExplorerLink></KeyValue>
             <KeyValue label="Treasury"><ExplorerLink href={explorer.account(ACCOUNTS.treasury)}>{shortId(ACCOUNTS.treasury, 8, 6)}</ExplorerLink></KeyValue>
             <KeyValue label="Fee pool"><ExplorerLink href={explorer.account(ACCOUNTS.fee_pool)}>{shortId(ACCOUNTS.fee_pool, 8, 6)}</ExplorerLink></KeyValue>

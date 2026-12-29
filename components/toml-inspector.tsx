@@ -1,5 +1,7 @@
 "use client";
 
+import { ComplianceFlagBadge } from "./compliance-flag";
+
 import { useState } from "react";
 import { sileo } from "sileo";
 import { copyToast } from "./transaction-toast";
@@ -101,7 +103,7 @@ export function StellarTomlInspector({ raw, compact = false }: { raw: string; co
               <KeyValue label="Status">test</KeyValue>
             </dl>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Issued on Stellar Testnet. AUTH_REQUIRED: holder trustlines are authorized by the issuer.
+              Issued on Stellar Testnet. <ComplianceFlagBadge flag="AUTH_REQUIRED" />: holder trustlines are authorized by the issuer.
             </p>
           </div>
         </div>

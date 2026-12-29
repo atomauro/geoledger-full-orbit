@@ -1039,3 +1039,368 @@ html.orbit-intro-skip .orbit-intro {
 @media (prefers-reduced-motion: reduce) {
   .orbit-intro { display: none; }
 }
+
+/* IoT & RFID Custody Bridge dialog */
+.iot-dialog-backdrop {
+  animation: iot-dialog-fade 220ms ease both;
+}
+
+.iot-dialog-panel {
+  animation: iot-dialog-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes iot-dialog-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes iot-dialog-rise {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iot-dialog-backdrop,
+  .iot-dialog-panel {
+    animation: none;
+  }
+}
+
+/* Interactive 3D vault gateway PCB and secure element */
+.pcb-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pcb-scene {
+  position: relative;
+  height: 300px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  perspective: 1100px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 45%, rgba(212, 175, 55, 0.16), transparent 70%),
+    var(--surface-subtle);
+}
+
+.pcb-scene.is-dragging {
+  cursor: grabbing;
+}
+
+.pcb-board {
+  position: relative;
+  width: 300px;
+  height: 200px;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.pcb-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  backface-visibility: hidden;
+}
+
+.pcb-front {
+  transform: translateZ(4px);
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.06), transparent 60%),
+    linear-gradient(145deg, #12352c 0%, #0b241e 55%, #071814 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 175, 55, 0.55), inset 0 0 30px rgba(0, 0, 0, 0.45);
+}
+
+.dark .pcb-front {
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(212, 175, 55, 0.08), transparent 60%),
+    linear-gradient(145deg, #1a1a1c 0%, #101012 55%, #08080a 100%);
+}
+
+.pcb-back {
+  transform: rotateY(180deg) translateZ(4px);
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #0d2a23, #061512);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 175, 55, 0.45);
+}
+
+.dark .pcb-back {
+  background: linear-gradient(145deg, #161618, #0a0a0b);
+}
+
+.pcb-back-mark {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: rgba(230, 191, 85, 0.75);
+}
+
+.pcb-edge {
+  position: absolute;
+  background: linear-gradient(90deg, #8a6510, #e6c25c 45%, #a87c12);
+}
+
+.pcb-edge-top,
+.pcb-edge-bottom {
+  left: 0;
+  width: 100%;
+  height: 8px;
+}
+
+.pcb-edge-top { top: 0; transform: rotateX(90deg); transform-origin: top; }
+.pcb-edge-bottom { bottom: 0; transform: rotateX(-90deg); transform-origin: bottom; }
+
+.pcb-edge-left,
+.pcb-edge-right {
+  top: 0;
+  width: 8px;
+  height: 100%;
+}
+
+.pcb-edge-left { left: 0; transform: rotateY(-90deg); transform-origin: left; }
+.pcb-edge-right { right: 0; transform: rotateY(90deg); transform-origin: right; }
+
+.pcb-traces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pcb-label {
+  fill: rgba(240, 214, 140, 0.8);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 7px;
+  letter-spacing: 0.14em;
+}
+
+.pcb-via-hole { fill: #061512; }
+.pcb-smd { fill: #2a2a2e; stroke: rgba(212, 175, 55, 0.5); stroke-width: 0.6; }
+
+.pcb-pulse {
+  stroke-dasharray: 6 60;
+  animation: pcb-pulse-flow 2.4s linear infinite;
+  filter: drop-shadow(0 0 2px rgba(255, 226, 140, 0.9));
+}
+
+.pcb-pulse-2 { animation-delay: -0.6s; }
+.pcb-pulse-3 { animation-delay: -1.2s; }
+.pcb-pulse-4 { animation-delay: -1.8s; }
+
+@keyframes pcb-pulse-flow {
+  from { stroke-dashoffset: 66; }
+  to { stroke-dashoffset: 0; }
+}
+
+.pcb-chip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
+  transform: translateZ(5px);
+  transform-style: preserve-3d;
+}
+
+.pcb-chip-face {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 8px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent 40%),
+    linear-gradient(160deg, #1c1c1f, #0a0a0b 70%);
+  box-shadow: inset 0 0 0 1px rgba(230, 191, 85, 0.55), 0 10px 18px rgba(0, 0, 0, 0.45);
+}
+
+.pcb-chip-logo {
+  width: 26px;
+  height: auto;
+  filter: drop-shadow(0 0 4px rgba(230, 191, 85, 0.45));
+}
+
+.pcb-chip-name {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: #f0d68c;
+}
+
+.pcb-chip-sub {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 5.5px;
+  letter-spacing: 0.12em;
+  color: rgba(240, 214, 140, 0.75);
+}
+
+.pcb-chip-side {
+  position: absolute;
+  background: linear-gradient(180deg, #3a3a3f, #151517);
+}
+
+.pcb-chip-side-top,
+.pcb-chip-side-bottom {
+  left: 0;
+  width: 100%;
+  height: 12px;
+}
+
+.pcb-chip-side-top { top: 0; transform: rotateX(90deg); transform-origin: top; }
+.pcb-chip-side-bottom { bottom: 0; transform: rotateX(-90deg); transform-origin: bottom; }
+
+.pcb-chip-side-left,
+.pcb-chip-side-right {
+  top: 0;
+  width: 12px;
+  height: 100%;
+}
+
+.pcb-chip-side-left { left: 0; transform: rotateY(-90deg); transform-origin: left; }
+.pcb-chip-side-right { right: 0; transform: rotateY(90deg); transform-origin: right; }
+
+.pcb-pin {
+  position: absolute;
+  background: linear-gradient(180deg, #f6df9a, #b8891a);
+  box-shadow: 0 0 3px rgba(230, 191, 85, 0.5);
+  transform: translateZ(1px);
+}
+
+.pcb-pin-top,
+.pcb-pin-bottom {
+  width: 5px;
+  height: 9px;
+  margin-left: -2.5px;
+}
+
+.pcb-pin-top { top: -7px; }
+.pcb-pin-bottom { bottom: -7px; }
+
+.pcb-pin-left,
+.pcb-pin-right {
+  width: 9px;
+  height: 5px;
+  margin-top: -2.5px;
+}
+
+.pcb-pin-left { left: -7px; }
+.pcb-pin-right { right: -7px; }
+
+.pcb-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pcb-hint {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.pcb-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 200ms ease, border-color 200ms ease;
+}
+
+.pcb-reset:hover {
+  color: var(--foreground);
+  border-color: color-mix(in oklab, var(--gold) 50%, transparent);
+}
+
+.pcb-reset:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .pcb-scene { height: 260px; }
+  .pcb-board { transform-origin: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcb-pulse { animation: none; }
+}
+
+/* Compliance flag badges and accessible info tooltips */
+.compliance-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.info-tooltip-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--gold) 55%, transparent);
+  background: color-mix(in oklab, var(--gold) 10%, transparent);
+  color: var(--gold);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.info-tooltip-trigger:hover,
+.info-tooltip-trigger[aria-expanded="true"] {
+  background: color-mix(in oklab, var(--gold) 22%, transparent);
+  border-color: var(--gold);
+}
+
+.info-tooltip-trigger:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.info-tooltip {
+  position: fixed;
+  z-index: 95;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--pop-border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--pop-shadow);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  animation: iot-dialog-fade 140ms ease both;
+}

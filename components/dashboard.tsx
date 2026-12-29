@@ -1,5 +1,7 @@
 "use client";
 
+import { ComplianceFlagBadge } from "./compliance-flag";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useProtocolSnapshot } from "./protocol-provider";
@@ -502,7 +504,7 @@ function ContractsCard({ data }: { data: Snapshot }) {
         ))}
         <li className="rounded-xl border border-border/80 bg-background/40 p-3">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
-            <span className="text-sm font-medium text-foreground">GLG issuer · AUTH_REQUIRED</span>
+            <span className="inline-flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">GLG issuer · <ComplianceFlagBadge flag="AUTH_REQUIRED" /></span>
             <ExplorerLink href={explorer.account(data.issuer)}>{shortId(data.issuer, 8, 6)}</ExplorerLink>
           </div>
         </li>
