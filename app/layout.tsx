@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic, Noto_Sans_SC } from "next/font/google";
 import { MobileDock } from "@/components/mobile-dock";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Notifications } from "@/components/notifications";
@@ -7,10 +7,21 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ProtocolProvider } from "@/components/protocol-provider";
 import { OrbitPreloader } from "@/components/orbit-preloader";
 import { THEME_COLORS, themeInitScript } from "@/lib/theme";
+import { localeInitScript } from "@/lib/i18n/config";
+import { LocaleProvider } from "@/components/locale-provider";
 import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+// Self-hosted by next/font at build time, so the CSP font-src stays self.
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-arabic",
+  display: "swap",
+  preload: false,
+});
+const notoSc = Noto_Sans_SC({ subsets: ["latin"], variable: "--font-cjk", display: "swap", preload: false });
 
 const SITE_NAME = "GeoLedger Full Orbit";
 const SITE_TITLE = "GeoLedger Full Orbit · Institutional Gold RWA on Stellar";
@@ -70,12 +81,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`light ${geist.variable} ${geistMono.variable}`}>
+    <html lang="en" dir="ltr" suppressHydrationWarning className={`light ${geist.variable} ${geistMono.variable} ${plexArabic.variable} ${notoSc.variable}`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + localeInitScript }} />
       </head>
       <body className="font-sans antialiased">
         <ThemeProvider>
+          <LocaleProvider>
           <ProtocolProvider>
           <OrbitPreloader />
           <SiteHeader />
@@ -84,6 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <MobileDock />
           <Notifications />
           </ProtocolProvider>
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>

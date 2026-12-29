@@ -1,5 +1,7 @@
 "use client";
 
+
+import { useI18n } from "@/components/locale-provider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useProtocolSnapshot } from "@/components/protocol-provider";
 import {
@@ -192,6 +194,7 @@ function OrbitEmblem() {
 }
 
 export function OrbitPreloader() {
+  const { m } = useI18n();
   const { data } = useProtocolSnapshot();
   const [phase, setPhase] = useState<Phase>("playing");
   const [progress, setProgress] = useState(0);
@@ -275,7 +278,7 @@ export function OrbitPreloader() {
       className={`orbit-intro${exiting ? " orbit-intro-exiting" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label="GeoLedger Full Orbit intro"
+      aria-label={m.intro.dialog}
       onClick={finish}
       data-testid="orbit-preloader"
     >
@@ -290,8 +293,8 @@ export function OrbitPreloader() {
         <span className="orbit-intro-corner orbit-intro-corner-tr" />
         <span className="orbit-intro-corner orbit-intro-corner-bl" />
         <span className="orbit-intro-corner orbit-intro-corner-br" />
-        <span className="orbit-intro-edge orbit-intro-edge-left">VAULT · RFID CUSTODY</span>
-        <span className="orbit-intro-edge orbit-intro-edge-right">STELLAR · SOROBAN P30</span>
+        <span className="orbit-intro-edge orbit-intro-edge-left">{m.intro.edgeLeft}</span>
+        <span className="orbit-intro-edge orbit-intro-edge-right">{m.intro.edgeRight}</span>
       </div>
 
       <div className="orbit-intro-stage">
@@ -314,7 +317,7 @@ export function OrbitPreloader() {
                 <span className="orbit-intro-step-mark" aria-hidden="true">
                   {index < step ? "✓" : index === step ? "›" : "·"}
                 </span>
-                <span>{line}</span>
+                <span>{m.intro.steps[index] ?? line}</span>
               </li>
             ))}
           </ol>
@@ -322,7 +325,7 @@ export function OrbitPreloader() {
 
         <div className="orbit-intro-progress">
           <div className="orbit-intro-progress-meta">
-            <span>PROTOCOL HANDSHAKE</span>
+            <span>{m.intro.handshake}</span>
             <span className="orbit-intro-percent">{formatOrbitIntroPercent(progress)}</span>
           </div>
           <div
@@ -331,7 +334,7 @@ export function OrbitPreloader() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(progress * 100)}
-            aria-label="Loading GeoLedger Full Orbit"
+            aria-label={m.intro.loading}
           >
             <span className="orbit-intro-bar-fill" style={{ transform: `scaleX(${progress})` }}>
               <span className="orbit-intro-bar-tip" />
@@ -349,7 +352,7 @@ export function OrbitPreloader() {
           finish();
         }}
       >
-        Skip <kbd aria-hidden="true">Esc</kbd>
+        {m.intro.skip} <kbd aria-hidden="true">Esc</kbd>
       </button>
     </div>
   );

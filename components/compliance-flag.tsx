@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useI18n } from "@/components/locale-provider";
+import { fmt } from "@/lib/i18n";
 
 export type ComplianceFlag = "AUTH_REQUIRED" | "AUTH_REVOCABLE" | "AUTH_CLAWBACK_ENABLED";
 
@@ -148,12 +150,13 @@ export function InfoTooltip({ label, children, className = "" }: { label: string
 }
 
 export function ComplianceFlagBadge({ flag, label, className = "" }: { flag: ComplianceFlag; label?: string; className?: string }) {
+  const { m } = useI18n();
   return (
     <span className={`compliance-flag ${className}`}>
       <span className="font-mono">{label ?? flag}</span>
-      <InfoTooltip label={`About ${flag}`}>
+      <InfoTooltip label={fmt(m.compliance.about, { flag })}>
         <span className="block font-mono text-[11px] font-semibold tracking-wide text-gold">{flag}</span>
-        <span className="mt-1 block">{COMPLIANCE_FLAG_INFO[flag]}</span>
+        <span className="mt-1 block">{m.compliance[flag]}</span>
       </InfoTooltip>
     </span>
   );

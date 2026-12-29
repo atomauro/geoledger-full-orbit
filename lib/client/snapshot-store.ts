@@ -1,3 +1,4 @@
+import { fmt, getMessages, type Locale } from "@/lib/i18n";
 import type { Snapshot } from "@/lib/snapshot-types";
 
 export const SNAPSHOT_STORAGE_KEY = "geoledger:protocol-snapshot:v2";
@@ -89,18 +90,19 @@ export function writeStoredSnapshot(snapshot: Snapshot, storage?: Pick<Storage, 
   }
 }
 
-export function formatRelativeTime(isoOrMs: string | number | null, nowMs = Date.now()): string {
+export function formatRelativeTime(isoOrMs: string | number | null, nowMs = Date.now(), locale: Locale = "en"): string {
   if (isoOrMs == null) return "—";
   const ts = typeof isoOrMs === "number" ? isoOrMs : Date.parse(isoOrMs);
   if (Number.isNaN(ts)) return "—";
+  const t = getMessages(locale).status;
   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
-  if (diffSec < 5) return "Just now";
-  if (diffSec < 60) return `${diffSec}s ago`;
+  if (diffSec < 5) return t.justNow;
+  if (diffSec < 60) return fmt(t.secondsAgo, { n: diffSec });
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return fmt(t.minutesAgo, { n: diffMin });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  return `${Math.floor(diffHr / 24)}d ago`;
+  if (diffHr < 24) return fmt(t.hoursAgo, { n: diffHr });
+  return fmt(t.daysAgo, { n: Math.floor(diffHr / 24) });
 }
 
 export function formatExactClock(isoOrMs: string | number | null): string {

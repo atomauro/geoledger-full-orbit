@@ -1,3 +1,7 @@
+"use client";
+
+import { useI18n } from "@/components/locale-provider";
+
 /** SVG architecture and flow diagrams for the protocol docs, styled with the GeoLedger gold palette. */
 
 const GOLD = "var(--diagram-gold)";
@@ -58,66 +62,64 @@ function Defs() {
 }
 
 export function ArchitectureDiagram() {
+  const { m } = useI18n();
+  const d = m.diagrams;
   return (
-    <div className="overflow-x-auto">
-      <svg viewBox="0 0 960 560" role="img" aria-label="GeoLedger Protocol 30 architecture diagram" className="h-auto w-full min-w-[720px] font-sans">
+    <div className="overflow-x-auto" dir="ltr">
+      <svg viewBox="0 0 960 560" role="img" aria-label={d.archLabel} className="h-auto w-full min-w-[720px] font-sans">
         <Defs />
         {/* Inputs */}
-        <Node x={40} y={20} w={250} title="3 × XAU/USD oracles" sub="signed quotes with timestamps" />
-        <Node x={355} y={20} w={250} title="External PoR auditor" sub="audited reserve attestation" />
-        <Node x={670} y={20} w={250} title="Vault operator / custodian" sub="RFID scan · custody · fulfillment" />
+        <Node x={40} y={20} w={250} title={d.oracles} sub={d.oraclesSub} />
+        <Node x={355} y={20} w={250} title={d.auditor} sub={d.auditorSub} />
+        <Node x={670} y={20} w={250} title={d.vaultOp} sub={d.vaultOpSub} />
 
         <Arrow d="M165 84 V140" />
         <Arrow d="M480 84 V140" />
         <Arrow d="M795 84 V140" />
 
         {/* Reserve layer */}
-        <Node x={40} y={142} w={250} h={78} title="ReserveGovernor" sub="price guard · PoR · RBAC · pause" accent />
-        <Node x={355} y={142} w={250} h={78} title="RFID parcel custody" sub="Scanned → Assigned → Locked" />
-        <Node x={670} y={142} w={250} h={78} title="Daily traceability root" sub="Vault Merkle root anchored" />
+        <Node x={40} y={142} w={250} h={78} title="ReserveGovernor" sub={d.governorSub} accent />
+        <Node x={355} y={142} w={250} h={78} title={d.custody} sub={d.custodySub} />
+        <Node x={670} y={142} w={250} h={78} title={d.dailyRoot} sub={d.dailyRootSub} />
         <Arrow d="M355 181 H292" dashed />
         <Arrow d="M670 181 H607" dashed />
 
-        <Arrow d="M165 220 V290" label="mint capacity · redemption allowed" lx={300} ly={260} />
+        <Arrow d="M165 220 V290" label={d.mintCapacity} lx={300} ly={260} />
 
         {/* Asset layer */}
-        <Node x={40} y={292} w={250} h={78} title="GlgSacController" sub="SAC admin · AUTH_REQUIRED · mint" accent />
-        <Node x={355} y={292} w={250} h={78} title="GLG Stellar Asset Contract" sub="1 GLG = 1 g fine gold · 7 decimals" />
-        <Node x={670} y={292} w={250} h={78} title="Fee pool" sub="20 / 10 / 10 / 10 / 50 split" />
-        <Arrow d="M290 331 H353" label="admin" lx={321} ly={322} />
-        <Arrow d="M605 331 H668" label="transfer fee" lx={636} ly={322} />
+        <Node x={40} y={292} w={250} h={78} title="GlgSacController" sub={d.controllerSub} accent />
+        <Node x={355} y={292} w={250} h={78} title="GLG Stellar Asset Contract" sub={d.sacSub} />
+        <Node x={670} y={292} w={250} h={78} title={d.feePool} sub={d.feePoolSub} />
+        <Arrow d="M290 331 H353" label={d.admin} lx={321} ly={322} />
+        <Arrow d="M605 331 H668" label={d.transferFee} lx={636} ly={322} />
 
-        <Arrow d="M165 370 V440" label="lock GLG / burn on fulfillment" lx={300} ly={410} />
+        <Arrow d="M165 370 V440" label={d.lockBurn} lx={300} ly={410} />
 
         {/* Redemption layer */}
-        <Node x={40} y={442} w={250} h={78} title="RedemptionEscrow" sub="7-day timelock · receipt · refund" accent />
-        <Node x={355} y={442} w={250} h={78} title="Holder wallet" sub="Passkey account or Wallets Kit" />
-        <Node x={670} y={442} w={250} h={78} title="Cloudflare Worker" sub="Turnstile · rate limits · fee-bump" />
-        <Arrow d="M355 481 H292" label="request" lx={323} ly={472} />
+        <Node x={40} y={442} w={250} h={78} title="RedemptionEscrow" sub={d.escrowSub} accent />
+        <Node x={355} y={442} w={250} h={78} title={d.holderWallet} sub={d.holderWalletSub} />
+        <Node x={670} y={442} w={250} h={78} title="Cloudflare Worker" sub={d.workerSub} />
+        <Arrow d="M355 481 H292" label={d.request} lx={323} ly={472} />
         <Arrow d="M670 481 H607" dashed />
-        <Arrow d="M795 442 V372" dashed label="sponsored submit" lx={862} ly={410} />
+        <Arrow d="M795 442 V372" dashed label={d.sponsoredSubmit} lx={862} ly={410} />
       </svg>
     </div>
   );
 }
 
 export function ParcelLifecycleDiagram() {
-  const steps = [
-    { t: "Scanned", s: "RFID + evidence hash" },
-    { t: "Assigned", s: "custodian confirms" },
-    { t: "Locked", s: "backs GLG supply" },
-    { t: "In redemption", s: "escrow opened" },
-    { t: "Delivered", s: "burn + handover" },
-  ];
+  const { m } = useI18n();
+  const d = m.diagrams;
+  const steps = d.lifecycle;
   return (
-    <div className="overflow-x-auto">
-      <svg viewBox="0 0 960 130" role="img" aria-label="Gold parcel lifecycle" className="h-auto w-full min-w-[720px] font-sans">
+    <div className="overflow-x-auto" dir="ltr">
+      <svg viewBox="0 0 960 130" role="img" aria-label={d.lifecycleLabel} className="h-auto w-full min-w-[720px] font-sans">
         <Defs />
         {steps.map((st, i) => {
           const x = 10 + i * 192;
           return (
             <g key={st.t}>
-              <Node x={x} y={30} w={166} h={70} title={st.t} sub={st.s} accent={st.t === "Locked"} />
+              <Node x={x} y={30} w={166} h={70} title={st.t} sub={st.s} accent={i === 2} />
               {i < steps.length - 1 && <Arrow d={`M${x + 166} 65 H${x + 190}`} />}
             </g>
           );
@@ -128,72 +130,73 @@ export function ParcelLifecycleDiagram() {
 }
 
 export function RedemptionFlowDiagram() {
+  const { m } = useI18n();
+  const d = m.diagrams;
   return (
-    <svg viewBox="0 0 600 330" role="img" aria-label="Redemption escrow flow" className="mx-auto h-auto w-full max-w-[600px] font-sans">
+    <div dir="ltr">
+    <svg viewBox="0 0 600 330" role="img" aria-label={d.redemptionLabel} className="mx-auto h-auto w-full max-w-[600px] font-sans">
       <Defs />
-      <Node x={10} y={130} w={170} h={70} title="Holder requests" sub="request_redemption" />
-      <Node x={215} y={130} w={180} h={70} title="GLG locked in escrow" sub="price guard healthy" accent />
-      <Node x={430} y={16} w={160} h={70} title="Vault fulfills" sub="receipt · GLG burned" />
-      <Node x={430} y={130} w={160} h={70} title="Holder cancels" sub="GLG returned" />
-      <Node x={430} y={244} w={160} h={70} title="7-day timelock" sub="full refund" />
+      <Node x={10} y={130} w={170} h={70} title={d.holderRequests} sub="request_redemption" />
+      <Node x={215} y={130} w={180} h={70} title={d.lockedEscrow} sub={d.guardHealthy} accent />
+      <Node x={430} y={16} w={160} h={70} title={d.vaultFulfills} sub={d.receiptBurned} />
+      <Node x={430} y={130} w={160} h={70} title={d.holderCancels} sub={d.glgReturned} />
+      <Node x={430} y={244} w={160} h={70} title={d.timelock} sub={d.fullRefund} />
       <Arrow d="M180 165 H213" />
       <Arrow d="M395 150 C415 150 412 51 428 51" />
       <Arrow d="M395 165 H428" />
       <Arrow d="M395 180 C415 180 412 279 428 279" />
-      <text x={404} y={92} fill={GOLD} fontSize={13} fontFamily="var(--font-geist-mono), monospace">fulfill</text>
-      <text x={404} y={158} textAnchor="middle" fill={GOLD} fontSize={13} fontFamily="var(--font-geist-mono), monospace">cancel</text>
-      <text x={404} y={246} fill={GOLD} fontSize={13} fontFamily="var(--font-geist-mono), monospace">refund</text>
+      <text x={404} y={92} fill={GOLD} fontSize={13} fontFamily="var(--font-geist-mono), monospace">{d.fulfill}</text>
+      <text x={404} y={158} textAnchor="middle" fill={GOLD} fontSize={13} fontFamily="var(--font-geist-mono), monospace">{d.cancel}</text>
+      <text x={404} y={246} fill={GOLD} fontSize={13} fontFamily="var(--font-geist-mono), monospace">{d.refund}</text>
     </svg>
+    </div>
   );
 }
 
 export function FeeSplitDiagram() {
+  const { m } = useI18n();
+  const d = m.diagrams;
   const parts = [
-    { label: "Holders", pct: 20, color: "var(--fee-holders)", note: "GLG holders" },
-    { label: "Velocity", pct: 10, color: "var(--gold)", note: "Transfer activity" },
-    { label: "Producers", pct: 10, color: "var(--fee-producers)", note: "Gold producers" },
-    { label: "Merchants", pct: 10, color: "var(--fee-merchants)", note: "Merchant partners" },
-    { label: "Operations", pct: 50, color: "var(--fee-operations-muted)", note: "Protocol operations" },
+    { key: "holders", pct: 20, color: "var(--fee-holders)" },
+    { key: "velocity", pct: 10, color: "var(--gold)" },
+    { key: "producers", pct: 10, color: "var(--fee-producers)" },
+    { key: "merchants", pct: 10, color: "var(--fee-merchants)" },
+    { key: "operations", pct: 50, color: "var(--fee-operations-muted)" },
   ];
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed text-text-secondary">Each managed P2P transfer fee is accounted exactly across five buckets.</p>
-      <div className="flex h-4 w-full overflow-hidden rounded-full border border-border/80" role="img" aria-label="Fee split: holders 20%, velocity 10%, producers 10%, merchants 10%, operations 50%">
+      <p className="text-sm leading-relaxed text-text-secondary">{d.feeIntro}</p>
+      <div className="flex h-4 w-full overflow-hidden rounded-full border border-border/80" role="img" aria-label={d.feeAria}>
         {parts.map((p) => (
-          <div key={p.label} style={{ width: `${p.pct}%`, background: p.color }} />
+          <div key={p.key} style={{ width: `${p.pct}%`, background: p.color }} />
         ))}
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {parts.map((p) => (
-          <li key={p.label} className="rounded-xl border border-border/80 bg-background/40 p-4">
+          <li key={p.key} className="rounded-xl border border-border/80 bg-background/40 p-4">
             <div className="flex items-center gap-2">
               <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: p.color }} />
-              <span className="whitespace-nowrap text-sm font-semibold text-foreground">{p.label}</span>
+              <span className="whitespace-nowrap text-sm font-semibold text-foreground">{m.fees[p.key as keyof typeof m.fees]}</span>
             </div>
             <p className="mt-2 text-2xl font-semibold tabular-nums text-gold-bright">{p.pct}%</p>
-            <p className="mt-1 text-sm text-text-secondary">{p.note}</p>
+            <p className="mt-1 text-sm text-text-secondary">{d.feeNotes[parts.indexOf(p)]}</p>
           </li>
         ))}
       </ul>
       <p className="text-sm leading-relaxed text-text-secondary">
-        Integer accounting conserves the collected total, including micro-fees (Bresenham remainder distribution).
+        {d.feeInteger}
       </p>
     </div>
   );
 }
 
 export function SigningFlowDiagram() {
-  const steps = [
-    { t: "Browser", s: "Passkey or wallet" },
-    { t: "Cloudflare Worker", s: "Turnstile · limits" },
-    { t: "Unsigned XDR", s: "built server-side" },
-    { t: "User signs", s: "keys never leave" },
-    { t: "Fee-bump sponsor", s: "pays network fee" },
-    { t: "Stellar Testnet", s: "Protocol 30" },
-  ];
+  const { m } = useI18n();
+  const d = m.diagrams;
+  const steps = d.signing;
   return (
-    <div className="overflow-x-auto">
-      <svg viewBox="0 0 960 120" role="img" aria-label="Sponsored transaction signing flow" className="h-auto w-full min-w-[720px] font-sans">
+    <div className="overflow-x-auto" dir="ltr">
+      <svg viewBox="0 0 960 120" role="img" aria-label={d.signingLabel} className="h-auto w-full min-w-[720px] font-sans">
         <Defs />
         {steps.map((st, i) => {
           const x = 8 + i * 160;

@@ -9,17 +9,19 @@ import { GithubIcon } from "@/components/brand/GithubIcon";
 import { REPO_URL } from "@/lib/deployment";
 import { StellarTomlInspector } from "@/components/toml-inspector";
 import { STELLAR_TOML } from "@/lib/stellar-toml";
+import { useI18n } from "@/components/locale-provider";
+import { LanguageChoices } from "@/components/language-switcher";
 
 const dock = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/terminal", label: "Terminal", icon: Terminal },
-  { href: "/docs", label: "Docs", icon: BookOpen },
-];
+  { href: "/", key: "dashboard", icon: LayoutDashboard },
+  { href: "/terminal", key: "terminalShort", icon: Terminal },
+  { href: "/docs", key: "docsShort", icon: BookOpen },
+] as const;
 
 type Sheet = "menu" | "toml" | null;
 
 /** Bottom-up sheet, matching the gold-app mobile drawer: rounded top, drag handle, dimmed backdrop. */
-function BottomSheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+function BottomSheet({ open, onClose, title, closeLabel, children }: { open: boolean; onClose: () => void; title: string; closeLabel: string; children: ReactNode }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -52,7 +54,7 @@ function BottomSheet({ open, onClose, title, children }: { open: boolean; onClos
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={closeLabel}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/60 text-muted-foreground active:scale-90"
           >
             <X className="h-5 w-5" />
@@ -77,19 +79,20 @@ function MenuDots({ open }: { open: boolean }) {
 /** Mobile-first navigation ported from gold-app: floating bottom dock plus bottom-up sheets. */
 export function MobileDock() {
   const pathname = usePathname();
+  const { m } = useI18n();
   const [state, setState] = useState<{ sheet: Sheet; path: string }>({ sheet: null, path: pathname });
   // A sheet opened on another route is treated as closed after navigation.
   const sheet = state.path === pathname ? state.sheet : null;
   const setSheet = (next: Sheet) => setState({ sheet: next, path: pathname });
 
   const row =
-    "flex min-h-12 w-full items-center gap-3 rounded-2xl bg-background/40 px-4 py-2.5 text-left text-[15px] text-foreground transition-colors active:bg-muted";
+    "flex min-h-12 w-full items-center gap-3 rounded-2xl bg-background/40 px-4 py-2.5 text-start text-[15px] text-foreground transition-colors active:bg-muted";
 
   return (
     <>
       <div className="geo-safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 lg:hidden">
         <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-1.5 rounded-full border border-gold/20 bg-dock p-1.5 shadow-[var(--dock-shadow)] backdrop-blur-xl">
-          <nav aria-label="Primary mobile" className="flex flex-1 items-center gap-1">
+          <nav aria-label={m.nav.primaryMobile} className="flex flex-1 items-center gap-1">
             {dock.map((item) => {
               const active = pathname === item.href;
               const Icon = item.icon;
@@ -103,7 +106,7 @@ export function MobileDock() {
                   }`}
                 >
                   <Icon className="h-[18px] w-[18px] shrink-0" />
-                  <span className="text-sm font-semibold leading-none">{item.label}</span>
+                  <span className="max-w-full truncate px-1 text-sm font-semibold leading-none">{m.nav[item.key]}</span>
                 </Link>
               );
             })}
@@ -111,7 +114,7 @@ export function MobileDock() {
           <button
             type="button"
             onClick={() => setSheet("menu")}
-            aria-label="Open menu"
+            aria-label={m.nav.openMenu}
             aria-haspopup="dialog"
             aria-expanded={sheet === "menu"}
             className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-foreground transition-transform active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
@@ -121,22 +124,25 @@ export function MobileDock() {
         </div>
       </div>
 
-      <BottomSheet open={sheet === "menu"} onClose={() => setSheet(null)} title="GeoLedger">
-        <p className="-mt-1 mb-3 px-1 text-sm text-muted-foreground">Institutional gold RWA · Stellar Testnet · Protocol 30</p>
+      <BottomSheet open={sheet === "menu"} onClose={() => setSheet(null)} title="GeoLedger" closeLabel={m.common.close}>
+        <p className="-mt-1 mb-3 px-1 text-sm text-muted-foreground">{m.nav.menuSubtitle}</p>
         <ul className="space-y-2">
           {dock.map((item) => (
             <li key={item.href}>
               <Link href={item.href} className={row} onClick={() => setSheet(null)}>
                 <item.icon className="h-4 w-4 shrink-0 text-gold" />
-                {item.label === "Terminal" ? "Gold Terminal" : item.label === "Docs" ? "Protocol Docs" : item.label}
+                {item.key === "terminalShort" ? m.nav.terminal : item.key === "docsShort" ? m.nav.docs : m.nav.dashboard}
               </Link>
             </li>
           ))}
           <li>
             <button type="button" className={row} onClick={() => setSheet("toml")}>
               <FileText className="h-4 w-4 shrink-0 text-gold" />
-              SEP-1 stellar.toml Inspector
+              {m.nav.tomlInspector}
             </button>
+          </li>
+          <li>
+            <LanguageChoices />
           </li>
           <li>
             <ThemeToggle variant="menu" className={row} />
@@ -144,13 +150,13 @@ export function MobileDock() {
           <li>
             <a href={REPO_URL} target="_blank" rel="noreferrer" className={row}>
               <GithubIcon className="h-4 w-4 shrink-0 text-gold" />
-              Source on GitHub
+              {m.nav.sourceOnGithub}
             </a>
           </li>
         </ul>
       </BottomSheet>
 
-      <BottomSheet open={sheet === "toml"} onClose={() => setSheet(null)} title="SEP-1 stellar.toml">
+      <BottomSheet open={sheet === "toml"} onClose={() => setSheet(null)} title="SEP-1 stellar.toml" closeLabel={m.common.close}>
         <StellarTomlInspector raw={STELLAR_TOML} compact />
       </BottomSheet>
     </>

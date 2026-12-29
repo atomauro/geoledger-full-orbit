@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTheme } from "./theme-provider";
+import { useI18n } from "./locale-provider";
 
 interface TurnstileApi {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
@@ -41,6 +42,7 @@ function loadScript(): Promise<void> {
 export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: (token: string | null) => void }>(
   function Turnstile({ action, onToken }, ref) {
     const { theme } = useTheme();
+    const { m, locale } = useI18n();
     const container = useRef<HTMLDivElement>(null);
     const widgetId = useRef<string | null>(null);
     const callback = useRef(onToken);
@@ -64,7 +66,8 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
             sitekey: SITE_KEY,
             action,
             theme,
-            size: "flexible",
+            language: locale === "zh" ? "zh-cn" : locale,
+            size: container.current.clientWidth < 300 ? "compact" : "flexible",
             callback: (token: string) => callback.current(token),
             "expired-callback": () => callback.current(null),
             "error-callback": () => callback.current(null),
@@ -73,7 +76,7 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
         .catch(() => {
           if (cancelled) return;
           callback.current(null);
-          setNotice("The security check could not load. Check your connection and refresh the page.");
+          setNotice(m.turnstile.loadFailed);
         });
       return () => {
         cancelled = true;
@@ -83,10 +86,10 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
           callback.current(null);
         }
       };
-    }, [action, theme]);
+    }, [action, theme, locale, m.turnstile.loadFailed]);
 
     if (!SITE_KEY) {
-      return <p className="text-sm text-muted">Bot protection is disabled for local development.</p>;
+      return <p className="text-sm text-muted">{m.turnstile.disabled}</p>;
     }
     return (
       <div>
@@ -100,7 +103,7 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
                 callback.current(null);
                 if (widgetId.current && window.turnstile) window.turnstile.reset(widgetId.current);
               }} className="min-h-11 rounded-lg border border-border px-3 text-sm text-foreground hover:bg-surface-hover">
-                Retry security check
+                {m.turnstile.retry}
               </button>
             )}
           </div>

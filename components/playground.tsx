@@ -33,6 +33,8 @@ import { GlgTokenLogo } from "./brand/GlgTokenLogo";
 import { UsdcLogo } from "./brand/UsdcLogo";
 import { RedemptionRow, SettlementIcon } from "./redemptions";
 import { Badge, ExplorerLink, Panel } from "./ui";
+import { useI18n } from "./locale-provider";
+import { fmt, translateFeeBucket, translateMessage, translateWalletLabel } from "@/lib/i18n";
 
 interface HolderStatus {
   exists: boolean;
@@ -58,6 +60,8 @@ interface TxResult {
 
 export function Playground() {
   const { theme } = useTheme();
+  const { m, locale } = useI18n();
+  const t = m.terminal;
   const [wallet, setWallet] = useState<ActiveWallet | null>(null);
   const [holder, setHolder] = useState<HolderStatus | null>(null);
   const { data: snapshot, refresh: refreshProtocolSnapshot } = useProtocolSnapshot();
@@ -144,7 +148,7 @@ export function Playground() {
     if (running.current) return;
     if (retryAt > Date.now() && label !== "disconnect") {
       const seconds = Math.ceil((retryAt - Date.now()) / 1000);
-      setError(`Please wait ${seconds} ${seconds === 1 ? "second" : "seconds"} before trying again.`);
+      setError(fmt(t.waitSeconds, { n: seconds, unit: seconds === 1 ? t.second : t.seconds }));
       return;
     }
     running.current = true;
@@ -179,8 +183,8 @@ export function Playground() {
         });
       }
       sileo.error({
-        title: normalized.code === "SIGNATURE_REJECTED" ? "Request cancelled" : normalized.uncertain ? "Check transaction status" : "Action could not be completed",
-        description: message,
+        title: normalized.code === "SIGNATURE_REJECTED" ? t.errCancelled : normalized.uncertain ? t.toastCheckStatus : t.toastFailed,
+        description: translateMessage(locale, message),
         duration: 7000,
       });
     } finally {
@@ -196,7 +200,7 @@ export function Playground() {
       setCompletedOnboarding(0);
       setWallet(next);
       setSteps([]);
-      sileo.success({ title: "Wallet connected", description: "Initialize your account to receive GLG." });
+      sileo.success({ title: t.walletConnected, description: t.walletConnectedDesc });
     });
 
   const disconnect = () =>
@@ -208,7 +212,7 @@ export function Playground() {
       setCompletedOnboarding(0);
       setResults([]);
       setSteps([]);
-      sileo.info({ title: "Wallet disconnected", description: "Connect a wallet whenever you want to continue." });
+      sileo.info({ title: t.walletDisconnected, description: t.walletDisconnectedDesc });
     });
 
   const ready = Boolean(holder?.hasTrustline && holder.authorized && Number(holder.glgBalance) > 0);
@@ -218,7 +222,7 @@ export function Playground() {
       if (!wallet) return;
       const verificationToken = tokenState.current.onboarding;
       if (TURNSTILE_ENABLED && !verificationToken) {
-        throw new AppError("Complete the security check before initializing your account.", { code: "TURNSTILE_REQUIRED" });
+        throw new AppError(t.securityBeforeInit, { code: "TURNSTILE_REQUIRED" });
       }
       type OnboardResponse = { next: "sign_trustline" | "ready"; trustlineXdr?: string; steps: StepLog[]; message: string; granted?: boolean };
       try {
@@ -230,21 +234,21 @@ export function Playground() {
         if (res.next === "sign_trustline" && res.trustlineXdr) {
           setCompletedOnboarding(1);
           setOnboardingPhase(1);
-          sileo.info({ title: "Approve your GLG trustline", description: "Confirm the request in your wallet to continue." });
+          sileo.info({ title: t.approveTrustline, description: t.approveTrustlineDesc });
           const signed = await signWithWallet(wallet, res.trustlineXdr);
           const submitted = await postJson<{ hash: string; feeBumpHash?: string }>("/api/sponsor", { signedXdr: signed });
-          setSteps((prev) => [...prev, { step: "holder_change_trust_glg", hash: submitted.hash, detail: "You signed the GLG trustline; network fees were sponsored." }]);
+          setSteps((prev) => [...prev, { step: "holder_change_trust_glg", hash: submitted.hash, detail: t.trustlineSignedStep }]);
           setCompletedOnboarding(2);
           setOnboardingPhase(2);
-          sileo.info({ title: "Trustline signed", description: "The issuer is authorizing your account and delivering your GLG." });
+          sileo.info({ title: t.trustlineSigned, description: t.trustlineSignedDesc });
           res = await postJson<OnboardResponse>("/api/onboarding", { address: wallet.address });
           setSteps((prev) => [...prev, ...res.steps]);
         }
         await refreshAfterTransaction(wallet.address);
         if (res.granted === false) {
-          sileo.warning({ title: "Allocation limit reached", description: res.message });
+          sileo.warning({ title: t.allocationLimit, description: translateMessage(locale, res.message) });
         } else {
-          sileo.success({ title: "Account initialized", description: res.message || "Your account is ready to send and redeem GLG." });
+          sileo.success({ title: t.accountInitialized, description: res.message ? translateMessage(locale, res.message) : t.accountInitializedDesc });
         }
       } catch (err) {
         await refreshHolder(wallet.address).catch(() => undefined);
@@ -258,12 +262,12 @@ export function Playground() {
   async function refreshAfterTransaction(address: string) {
     const updated = await Promise.allSettled([refreshHolder(address), refreshSnapshot()]);
     if (updated.some((r) => r.status === "rejected")) {
-      sileo.warning({ title: "Transaction confirmed", description: "The balance display could not refresh. Refresh the page to see the latest state." });
+      sileo.warning({ title: t.txConfirmed, description: t.txConfirmedDesc });
     }
   }
 
   const signAndSponsor = async (unsignedXdr: string) => {
-    if (!wallet) throw new Error("Connect a wallet first.");
+    if (!wallet) throw new Error(t.connectForGlg);
     const signedXdr = await signWithWallet(wallet, unsignedXdr);
     const result = await postJson<{ hash: string; feeBumpHash?: string; returnValue?: string | null }>("/api/sponsor", {
       signedXdr,
@@ -279,12 +283,12 @@ export function Playground() {
       const recipient = validateRecipient(wallet.address, destination);
       const ug = validateAmount(transferAmount, holder?.glgBalance);
       if (TURNSTILE_ENABLED && !tokenState.current.sponsor) {
-        throw new AppError("Complete the security check in Transaction protection before sending GLG.", { code: "TURNSTILE_REQUIRED" });
+        throw new AppError(translateMessage(locale, "Complete the security check in Transaction protection before sending GLG."), { code: "TURNSTILE_REQUIRED" });
       }
       const built = await postJson<{ xdr: string }>("/api/tx/build", { kind: "transfer", source: wallet.address, destination: recipient, amountUg: ug.toString() });
       const result = await signAndSponsor(built.xdr);
-      transactionToast("Transfer confirmed", `${transferAmount.trim()} GLG sent with a sponsored network fee.`, result.hash);
-      setResults((prev) => [{ title: `P2P transfer of ${transferAmount.trim()} GLG`, hash: result.hash, feeBumpHash: result.feeBumpHash, note: "Fee-bump sponsored · 5-way fee split applied" }, ...prev]);
+      transactionToast(t.transferConfirmed, fmt(t.transferConfirmedDesc, { amount: transferAmount.trim() }), result.hash, m.common.viewOnExplorer);
+      setResults((prev) => [{ title: fmt(t.transferResultTitle, { amount: transferAmount.trim() }), hash: result.hash, feeBumpHash: result.feeBumpHash, note: t.transferResultNote }, ...prev]);
       await refreshAfterTransaction(wallet.address);
     });
 
@@ -293,17 +297,17 @@ export function Playground() {
       if (!wallet) return;
       const ug = validateAmount(redeemAmount, holder?.glgBalance);
       if (TURNSTILE_ENABLED && !tokenState.current.sponsor) {
-        throw new AppError("Complete the security check in Transaction protection before opening a redemption.", { code: "TURNSTILE_REQUIRED" });
+        throw new AppError(translateMessage(locale, "Complete the security check in Transaction protection before opening a redemption."), { code: "TURNSTILE_REQUIRED" });
       }
       const built = await postJson<{ xdr: string }>("/api/tx/build", { kind: "redemption", source: wallet.address, amountUg: ug.toString(), settlement });
       const result = await signAndSponsor(built.xdr);
-      transactionToast("Redemption opened", `${redeemAmount.trim()} GLG locked in escrow for ${settlement === "physical" ? "physical delivery" : "USDC settlement"}.`, result.hash);
+      transactionToast(t.redemptionOpened, fmt(settlement === "physical" ? t.redemptionOpenedPhysical : t.redemptionOpenedUsdc, { amount: redeemAmount.trim() }), result.hash, m.common.viewOnExplorer);
       setResults((prev) => [
         {
-          title: `Redemption #${result.returnValue ?? "?"} opened · ${redeemAmount.trim()} GLG`,
+          title: fmt(t.redemptionResultTitle, { id: result.returnValue ?? "?", amount: redeemAmount.trim() }),
           hash: result.hash,
           feeBumpHash: result.feeBumpHash,
-          note: settlement === "physical" ? "Physical delivery" : "USDC settlement",
+          note: settlement === "physical" ? t.physicalDelivery : t.usdcSettlement,
         },
         ...prev,
       ]);
@@ -315,7 +319,7 @@ export function Playground() {
       validate();
       return null;
     } catch (err) {
-      return err instanceof Error ? err.message : "Check this value.";
+      return err instanceof Error ? translateMessage(locale, err.message) : t.checkValue;
     }
   };
   const transferError = validationMessage(() => validateAmount(transferAmount, ready ? holder?.glgBalance : undefined));
@@ -323,16 +327,16 @@ export function Playground() {
   const redeemError = validationMessage(() => validateAmount(redeemAmount, ready ? holder?.glgBalance : undefined));
 
   const onboardingSteps = [
-    { title: "Fund Account", description: "Friendbot sends Testnet XLM", done: Boolean(holder?.exists) || completedOnboarding >= 1 },
-    { title: "Sign GLG Trustline", description: "Approve the GLG asset in your wallet", done: Boolean(holder?.hasTrustline) || completedOnboarding >= 2 },
-    { title: "Compliance Approval", description: "Issuer authorizes your trustline (AUTH_REQUIRED)", done: Boolean(holder?.authorized) },
-    { title: "Receive 10 GLG", description: "Treasury delivers your Testnet allocation", done: Number(holder?.glgBalance ?? 0) > 0 },
+    { title: t.onboarding[0].title, description: t.onboarding[0].description, done: Boolean(holder?.exists) || completedOnboarding >= 1 },
+    { title: t.onboarding[1].title, description: t.onboarding[1].description, done: Boolean(holder?.hasTrustline) || completedOnboarding >= 2 },
+    { title: t.onboarding[2].title, description: t.onboarding[2].description, done: Boolean(holder?.authorized) },
+    { title: t.onboarding[3].title, description: t.onboarding[3].description, done: Number(holder?.glgBalance ?? 0) > 0 },
   ];
   const activeOnboarding = onboardingPhase ?? onboardingSteps.findIndex((step) => !step.done);
   const completedCount = onboardingSteps.filter((step) => step.done).length;
   const onboardingButton = busy === "onboard"
-    ? ["Funding your account…", "Confirm the trustline in your wallet…", "Authorizing and delivering your GLG…", "Delivering your GLG…"][onboardingPhase ?? 0]
-    : "Initialize Account";
+    ? t.busyPhases[onboardingPhase ?? 0]
+    : t.initTitle;
 
   return (
     <div className="space-y-6">
@@ -354,37 +358,36 @@ export function Playground() {
           mouseInteraction
           className="absolute inset-0 z-0 h-full w-full"
         />
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-hero-overlay/95 via-hero-overlay/75 to-hero-overlay/40" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r rtl:bg-gradient-to-l from-hero-overlay/95 via-hero-overlay/75 to-hero-overlay/40" />
         <div className="relative z-10">
           <div className="flex flex-wrap gap-2">
-            <Badge><StellarLogo className="h-[18px] w-[18px]" />Stellar Testnet (Protocol 30)</Badge>
-            <Badge tone="green">Real user-signed transactions</Badge>
-            <Badge tone="blue">Fee-bump sponsored</Badge>
+            <Badge><StellarLogo className="h-[18px] w-[18px]" />{m.common.network}</Badge>
+            <Badge tone="green">{t.badgeSigned}</Badge>
+            <Badge tone="blue">{t.badgeSponsored}</Badge>
           </div>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-5xl">Gold Terminal</h1>
+          <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-5xl">{t.title}</h1>
           <p className="mt-3 max-w-3xl text-text-soft">
-            Connect a wallet, get onboarded with authorized GLG, then sign real Soroban transactions. Network fees are paid by a
-            Testnet fee-bump sponsor, so you never need XLM beyond account activation.
+            {t.subtitle}
           </p>
         </div>
       </section>
 
-      <ol aria-label="Terminal steps" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <ol aria-label={t.stepsLabel} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          ["connect-wallet", "Connect", "Create a passkey account or connect your existing wallet.", Boolean(wallet)],
-          ["initialize-account", "Initialize account", "Set up your account and receive your Testnet GLG allocation.", ready],
-          ["transfer-gold", "Send GLG", "Sign a peer-to-peer transfer. The sponsor pays the network fee.", false],
-          ["redeem-gold", "Redeem gold", "Choose physical delivery or USDC settlement for your redemption.", false],
+          ["connect-wallet", t.steps[0].title, t.steps[0].body, Boolean(wallet)],
+          ["initialize-account", t.steps[1].title, t.steps[1].body, ready],
+          ["transfer-gold", t.steps[2].title, t.steps[2].body, false],
+          ["redeem-gold", t.steps[3].title, t.steps[3].body, false],
         ].map(([id, title, body, done], i) => (
           <li key={String(id)} className="min-w-0">
             <a href={`#${String(id)}`} className="flex h-full flex-col gap-2.5 rounded-2xl border border-border/80 bg-card/70 p-3.5 transition-colors hover:border-gold/40 sm:flex-row sm:gap-3 sm:p-4">
               <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "border border-emerald-400/30 bg-emerald-500/15 text-success-soft" : "gold-gradient-btn text-black"}`}>
-                {done ? <Check aria-label="Completed" className="h-4 w-4" /> : i + 1}
+                {done ? <Check aria-label={t.completed} className="h-4 w-4" /> : i + 1}
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground">{String(title)}</p>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  {i === 3 ? <>Choose physical delivery or <UsdcLogo className="mx-0.5 h-[18px] w-[18px]" />USDC settlement for your redemption.</> : String(body)}
+                  {i === 3 ? <>{String(body).split("{usdc}")[0]}<UsdcLogo className="mx-0.5 h-[18px] w-[18px]" />{String(body).split("{usdc}")[1]}</> : String(body)}
                 </p>
               </div>
             </a>
@@ -395,48 +398,48 @@ export function Playground() {
       {error && (
         <div ref={errorRef} role="alert" className="scroll-mt-24 rounded-xl border border-rose/30 bg-rose/10 px-4 py-4 text-sm text-rose">
           <p className="font-semibold">
-            {problem?.code === "SIGNATURE_REJECTED" ? "Request cancelled" : problem?.uncertain ? "Check the transaction status" : problem?.code === "RATE_LIMITED" ? "Please wait before trying again" : "Unable to complete this action"}
+            {problem?.code === "SIGNATURE_REJECTED" ? t.errCancelled : problem?.uncertain ? t.errCheckStatus : problem?.code === "RATE_LIMITED" ? t.errRateLimited : t.errGeneric}
           </p>
-          <p className="mt-1 leading-relaxed text-foreground">{error}</p>
+          <p className="mt-1 leading-relaxed text-foreground">{translateMessage(locale, error)}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {retry && (
               <button type="button" disabled={busy !== null || retryAt > now} onClick={retry} className="min-h-11 rounded-lg border border-rose/40 bg-background/60 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50">
-                {retryAt > now ? `Try again in ${Math.ceil((retryAt - now) / 1000)}s` : problem?.uncertain ? "Refresh account status" : "Try again"}
+                {retryAt > now ? fmt(t.tryAgainIn, { n: Math.ceil((retryAt - now) / 1000) }) : problem?.uncertain ? t.refreshAccount : t.tryAgain}
               </button>
             )}
-            {problem?.hash && <ExplorerLink href={explorer.tx(problem.hash)} branded>View on Explorer</ExplorerLink>}
-            <button type="button" onClick={() => { setError(null); setProblem(null); setRetry(null); }} className="min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground">Dismiss</button>
+            {problem?.hash && <ExplorerLink href={explorer.tx(problem.hash)} branded>{m.common.viewOnExplorer}</ExplorerLink>}
+            <button type="button" onClick={() => { setError(null); setProblem(null); setRetry(null); }} className="min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground">{t.dismiss}</button>
           </div>
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <div id="connect-wallet" className="min-w-0 scroll-mt-24 [&>section]:h-full">
-        <Panel eyebrow="Step 1" title="Connect a wallet" description="Create an account in seconds or use the wallet you already have." action={wallet ? <Badge tone="green">Connected</Badge> : undefined}>
+        <Panel eyebrow={t.step1} title={t.connectTitle} description={t.connectDesc} action={wallet ? <Badge tone="green">{t.connected}</Badge> : undefined}>
           {!wallet ? (
             <div className="space-y-3">
-              <button onClick={() => connect("passkey")} disabled={busy !== null} className="flex w-full items-center gap-3.5 rounded-xl gold-gradient-btn px-4 py-4 text-left font-semibold text-black transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-gold-bright disabled:opacity-60 sm:px-5">
+              <button onClick={() => connect("passkey")} disabled={busy !== null} className="flex w-full items-center gap-3.5 rounded-xl gold-gradient-btn px-4 py-4 text-start font-semibold text-black transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-gold-bright disabled:opacity-60 sm:px-5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/10">
                   {busy === "passkey" ? <LoaderCircle aria-hidden className="h-5 w-5 animate-spin" /> : <Fingerprint aria-hidden className="h-5 w-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block leading-snug">{busy === "passkey" ? "Creating wallet…" : "Create Instant Passkey Account"}</span>
-                  <span className="mt-1 block text-sm font-normal leading-relaxed text-black/80">No wallet required. Use your device passkey or continue without one on Testnet.</span>
+                  <span className="block leading-snug">{busy === "passkey" ? t.creatingWallet : t.createPasskey}</span>
+                  <span className="mt-1 block text-sm font-normal leading-relaxed text-black/80">{t.passkeyHint}</span>
                 </span>
-                <ArrowRight aria-hidden className="hidden h-4 w-4 shrink-0 sm:block" />
+                <ArrowRight aria-hidden className="hidden h-4 w-4 shrink-0 sm:block rtl:rotate-180" />
               </button>
               <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground" aria-hidden="true">
                 <span className="h-px flex-1 bg-border" />
-                or
+                {t.or}
                 <span className="h-px flex-1 bg-border" />
               </div>
-              <button onClick={() => connect("kit")} disabled={busy !== null} className="flex w-full items-center gap-3.5 rounded-xl border border-gold/30 px-4 py-4 text-left font-semibold text-gold-bright transition hover:bg-gold/10 focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-60 sm:px-5">
+              <button onClick={() => connect("kit")} disabled={busy !== null} className="flex w-full items-center gap-3.5 rounded-xl border border-gold/30 px-4 py-4 text-start font-semibold text-gold-bright transition hover:bg-gold/10 focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-60 sm:px-5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle text-foreground">
                   {busy === "kit" ? <LoaderCircle aria-hidden className="h-5 w-5 animate-spin" /> : <StellarLogo className="h-6 w-6" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block leading-snug">{busy === "kit" ? "Opening wallet selector…" : "Connect with Stellar Wallets Kit"}</span>
-                  <span className="mt-1 block text-sm font-normal leading-relaxed text-muted-foreground">Freighter, LOBSTR, xBull, or Albedo on Testnet</span>
+                  <span className="block leading-snug">{busy === "kit" ? t.openingSelector : t.connectKit}</span>
+                  <span className="mt-1 block text-sm font-normal leading-relaxed text-muted-foreground">{t.kitHint}</span>
                 </span>
               </button>
             </div>
@@ -447,14 +450,14 @@ export function Playground() {
                   <div className="flex min-w-0 items-center gap-2">
                     <Badge tone={wallet.kind === "kit" ? "neutral" : "gold"}>
                       {wallet.kind === "kit" ? <StellarLogo className="h-[18px] w-[18px]" /> : <Fingerprint aria-hidden className="h-3.5 w-3.5" />}
-                      {wallet.label}
+                      {translateWalletLabel(locale, wallet.label)}
                     </Badge>
                   </div>
-                  <button type="button" onClick={disconnect} disabled={busy !== null} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-50">Disconnect</button>
+                  <button type="button" onClick={disconnect} disabled={busy !== null} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-50">{t.disconnect}</button>
                 </div>
                 <WalletAddress key={wallet.address} address={wallet.address} />
                 {holder ? (
-                  <dl className="mt-3 grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-background/40">
+                  <dl className="mt-3 grid grid-cols-3 divide-x divide-border rtl:divide-x-reverse overflow-hidden rounded-xl border border-border bg-background/40">
                     <div className="flex min-w-0 flex-col items-center justify-center gap-2 px-1.5 py-3.5 text-center">
                       <dt className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground"><GlgTokenLogo className="h-5 w-5" />GLG</dt>
                       <dd className="max-w-full text-lg font-semibold leading-tight text-gold-bright tabular-nums [overflow-wrap:anywhere]">{Number(holder.glgBalance).toLocaleString("en-US", { maximumFractionDigits: 4 })}</dd>
@@ -464,20 +467,20 @@ export function Playground() {
                       <dd className="max-w-full text-lg font-semibold leading-tight text-foreground tabular-nums [overflow-wrap:anywhere]">{Number(holder.xlmBalance).toLocaleString("en-US", { maximumFractionDigits: 2 })}</dd>
                     </div>
                     <div className="flex min-w-0 flex-col items-center justify-center gap-2 px-1.5 py-3.5 text-center">
-                      <dt className="text-xs font-medium text-muted-foreground">Trustline</dt>
+                      <dt className="text-xs font-medium text-muted-foreground">{t.trustline}</dt>
                       <dd>
                         <span className={`inline-flex items-center justify-center whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold ${holder.hasTrustline && holder.authorized ? "border-emerald-400/30 bg-emerald-500/10 text-success-soft" : "border-amber-400/30 bg-amber-400/10 text-warning-soft"}`}>
-                          {holder.hasTrustline && holder.authorized ? "Authorized" : "Pending"}
+                          {holder.hasTrustline && holder.authorized ? t.authorized : t.pending}
                         </span>
                       </dd>
                     </div>
                   </dl>
                 ) : (
-                  <p role="status" className="mt-3 rounded-xl border border-border px-3 py-4 text-center text-sm text-muted-foreground">Loading account balances…</p>
+                  <p role="status" className="mt-3 rounded-xl border border-border px-3 py-4 text-center text-sm text-muted-foreground">{t.loadingBalances}</p>
                 )}
               </div>
               {wallet.kind !== "kit" && (
-                <p className="text-xs leading-relaxed text-muted-foreground">Testnet key stays in this browser tab and is cleared when the tab closes.</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">{t.keyNote}</p>
               )}
             </div>
           )}
@@ -486,12 +489,12 @@ export function Playground() {
 
         <div id="initialize-account" className="min-w-0 scroll-mt-24 [&>section]:h-full">
         <Panel
-          eyebrow="Step 2"
-          title="Initialize Account"
-          description="One action completes all four steps. You only need to approve the GLG trustline."
-          action={ready ? <Badge tone="green">Ready</Badge> : <Badge tone="neutral">{completedCount} of 4 complete</Badge>}
+          eyebrow={t.step2}
+          title={t.initTitle}
+          description={t.initDesc}
+          action={ready ? <Badge tone="green">{t.ready}</Badge> : <Badge tone="neutral">{fmt(t.progressCount, { n: completedCount })}</Badge>}
         >
-          <ol className="space-y-2.5" aria-label="Account initialization progress">
+          <ol className="space-y-2.5" aria-label={t.initProgress}>
             {onboardingSteps.map((step, i) => {
               const active = !step.done && i === activeOnboarding;
               return (
@@ -512,17 +515,17 @@ export function Playground() {
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
                     <span className={`text-base font-semibold leading-snug ${active ? "text-gold-bright" : "text-foreground"}`}>
-                      {(i === 1 || i === 3) && <GlgTokenLogo className="mr-2 h-5 w-5" />}
+                      {(i === 1 || i === 3) && <GlgTokenLogo className="me-2 h-5 w-5" />}
                       {step.title}
-                      <span className="sr-only">{step.done ? " — completed" : active ? " — current step" : " — upcoming"}</span>
+                      <span className="sr-only">{step.done ? t.srCompleted : active ? t.srCurrent : t.srUpcoming}</span>
                     </span>
                     <span className="block text-sm leading-relaxed text-muted-foreground">
-                      {i === 2 ? <>Issuer authorizes your trustline (<ComplianceFlagBadge flag="AUTH_REQUIRED" className="text-xs" />)</> : step.description}
+                      {i === 2 ? <>{t.complianceBefore}<ComplianceFlagBadge flag="AUTH_REQUIRED" className="text-xs" />)</> : step.description}
                     </span>
                   </span>
                   {active && (
                     <span className="hidden shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-gold-bright sm:inline-flex">
-                      {busy === "onboard" ? "In progress" : "Next"}
+                      {busy === "onboard" ? t.inProgress : t.next}
                     </span>
                   )}
                 </li>
@@ -530,43 +533,43 @@ export function Playground() {
             })}
           </ol>
           <div className={ready ? "hidden" : "mt-4"}>
-            {!ready && wallet && <p className="mb-2 text-sm text-muted-foreground">Complete the security check before initializing your account.</p>}
+            {!ready && wallet && <p className="mb-2 text-sm text-muted-foreground">{t.securityBeforeInit}</p>}
             <Turnstile ref={onboardingWidget} action="onboarding" onToken={(t) => setTokens((p) => ({ ...p, onboarding: t }))} />
           </div>
           {ready ? (
             <div className="mt-4 space-y-3">
               <p role="status" className="flex items-center gap-2 text-sm font-medium text-success-soft">
                 <Check aria-hidden className="h-4 w-4 shrink-0" />
-                Your account is ready. You can now send or redeem GLG.
+                {t.accountReady}
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
-                <a href="#transfer-gold" className="gold-gradient-btn flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition hover:brightness-110">Continue to send GLG <ArrowRight aria-hidden className="h-4 w-4" /></a>
-                <a href="#redeem-gold" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-gold/30 px-4 py-3 text-sm font-semibold text-gold-bright transition hover:bg-gold/10">Redeem gold <ArrowRight aria-hidden className="h-4 w-4" /></a>
+                <a href="#transfer-gold" className="gold-gradient-btn flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition hover:brightness-110">{t.continueSend} <ArrowRight aria-hidden className="h-4 w-4 rtl:rotate-180" /></a>
+                <a href="#redeem-gold" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-gold/30 px-4 py-3 text-sm font-semibold text-gold-bright transition hover:bg-gold/10">{t.redeemGold} <ArrowRight aria-hidden className="h-4 w-4 rtl:rotate-180" /></a>
               </div>
-              <button onClick={() => void (wallet && refreshHolder(wallet.address).catch(() => setError("Unable to refresh your account. Please try again.")))} disabled={busy !== null} className="w-full py-1 text-center text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">Refresh account status</button>
+              <button onClick={() => void (wallet && refreshHolder(wallet.address).catch(() => setError(t.refreshFailed)))} disabled={busy !== null} className="w-full py-1 text-center text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">{t.refreshAccount}</button>
             </div>
           ) : !wallet ? (
             <div className="mt-4">
               <a href="#connect-wallet" onClick={() => document.querySelector<HTMLButtonElement>("#connect-wallet button")?.focus({ preventScroll: true })} className="gold-gradient-btn flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-center text-base font-semibold transition hover:brightness-110">
-                Initialize Account
-                <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
+                {t.initTitle}
+                <ArrowRight aria-hidden className="h-4 w-4 shrink-0 rtl:rotate-180" />
               </a>
-              <p className="mt-2 text-center text-sm text-muted-foreground">Connect a wallet to get your 10 GLG.</p>
+              <p className="mt-2 text-center text-sm text-muted-foreground">{t.connectForGlg}</p>
             </div>
           ) : (
             <>
               <button onClick={onboard} disabled={busy !== null} className="gold-gradient-btn mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-center font-semibold text-black transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-gold-bright disabled:cursor-not-allowed disabled:opacity-60">
                 <span aria-live="polite">{onboardingButton}</span>
-                {busy === "onboard" ? <LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin" /> : <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />}
+                {busy === "onboard" ? <LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin" /> : <ArrowRight aria-hidden className="h-4 w-4 shrink-0 rtl:rotate-180" />}
               </button>
-              <p className="mt-2 text-center text-sm text-muted-foreground">Network fees are sponsored, so you won&apos;t pay any transaction fees.</p>
+              <p className="mt-2 text-center text-sm text-muted-foreground">{t.feesSponsoredNote}</p>
             </>
           )}
           {steps.length > 0 && (
-            <ul className="mt-4 space-y-3 border-t border-border pt-4" aria-label="Account setup activity">
+            <ul className="mt-4 space-y-3 border-t border-border pt-4" aria-label={t.setupActivity}>
               {steps.map((s, i) => (
                 <li key={`${s.step}-${i}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">
-                  <span className="flex min-w-0 items-start gap-2 text-muted-foreground"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success-soft" />{s.detail}</span>
+                  <span className="flex min-w-0 items-start gap-2 text-muted-foreground"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success-soft" />{translateMessage(locale, s.detail)}</span>
                   {s.hash && <ExplorerLink href={explorer.tx(s.hash)}>{shortId(s.hash, 6, 6)}</ExplorerLink>}
                 </li>
               ))}
@@ -578,83 +581,83 @@ export function Playground() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div id="transfer-gold" className="min-w-0 scroll-mt-24 [&>section]:h-full">
-        <Panel eyebrow="Step 3" title="Managed P2P Transfer">
+        <Panel eyebrow={t.step3} title={t.transferTitle}>
           <p className="text-sm leading-relaxed text-muted">
-            Calls <code className="break-words font-mono text-gold-bright">transfer_p2p_with_fee</code> on GlgSacController. The transfer fee is routed to the fee pool and split 20/10/10/10/50.
+            {t.transferDescBefore}<code className="break-words font-mono text-gold-bright">transfer_p2p_with_fee</code>{t.transferDescAfter}
           </p>
-          <label className="mt-4 block text-xs uppercase tracking-wider text-muted" htmlFor="transfer-amount">Amount to receive (GLG, max 5)</label>
+          <label className="mt-4 block text-xs uppercase tracking-wider text-muted" htmlFor="transfer-amount">{t.amountReceive}</label>
           <div className="relative mt-1.5">
-          <input id="transfer-amount" aria-invalid={Boolean(transferError)} aria-describedby="transfer-amount-error" inputMode="decimal" value={transferAmount} onChange={(e) => setTransferAmount(e.target.value)} className="w-full rounded-xl border hairline bg-input-surface py-3 pl-4 pr-24 font-mono text-base text-foreground outline-none focus:border-gold/60" />
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-1.5 text-sm font-semibold text-gold-bright"><GlgTokenLogo className="h-6 w-6" />GLG</span>
+          <input id="transfer-amount" aria-invalid={Boolean(transferError)} aria-describedby="transfer-amount-error" inputMode="decimal" value={transferAmount} onChange={(e) => setTransferAmount(e.target.value)} className="w-full rounded-xl border hairline bg-input-surface py-3 ps-4 pe-24 font-mono text-base text-foreground outline-none focus:border-gold/60" />
+          <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center gap-1.5 text-sm font-semibold text-gold-bright"><GlgTokenLogo className="h-6 w-6" />GLG</span>
           </div>
           {transferError && <p id="transfer-amount-error" className="mt-2 text-sm text-rose">{transferError}</p>}
-          <label className="mt-3 block text-xs uppercase tracking-wider text-muted" htmlFor="destination">Recipient (authorized GLG holder)</label>
+          <label className="mt-3 block text-xs uppercase tracking-wider text-muted" htmlFor="destination">{t.recipient}</label>
           <input id="destination" autoComplete="off" aria-invalid={Boolean(recipientError)} aria-describedby="destination-help" value={destination} onChange={(e) => setDestination(e.target.value)} spellCheck={false} className="mt-1.5 w-full rounded-xl border hairline bg-input-surface px-4 py-3 font-mono text-sm text-foreground outline-none focus:border-gold/60" />
           <p id="destination-help" className={recipientError ? "mt-2 text-sm text-rose" : "mt-2 text-sm text-muted"}>
-            {recipientError ?? "Defaults to the merchant settlement account. Transfers include a small fee paid in GLG, unless the transfer is fee-exempt."}
+            {recipientError ?? t.recipientHelp}
           </p>
           <button onClick={transfer} disabled={!ready || busy !== null} className="mt-4 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy === "transfer" ? "Waiting for signature and confirmation…" : "Sign & send sponsored transfer"}
+            {busy === "transfer" ? t.waitingSignature : t.signTransfer}
           </button>
-          {!ready && <p className="mt-3 text-sm text-muted-foreground">Connect a wallet and initialize your account to enable this action.</p>}
+          {!ready && <p className="mt-3 text-sm text-muted-foreground">{t.enableAction}</p>}
         </Panel>
         </div>
 
         <div id="redeem-gold" className="min-w-0 scroll-mt-24 [&>section]:h-full">
-        <Panel eyebrow="Step 4" title="Open Redemption Escrow">
+        <Panel eyebrow={t.step4} title={t.redeemTitle}>
           <p className="text-sm text-muted">
-            Calls <code className="font-mono text-gold-bright">request_redemption</code> on RedemptionEscrow. Your GLG is locked in escrow until the vault fulfills it or the timelock refunds you.
+            {t.redeemDescBefore}<code className="font-mono text-gold-bright">request_redemption</code>{t.redeemDescAfter}
           </p>
-          <label className="mt-4 block text-xs uppercase tracking-wider text-muted" htmlFor="redeem-amount">Amount to redeem (GLG, max 5)</label>
+          <label className="mt-4 block text-xs uppercase tracking-wider text-muted" htmlFor="redeem-amount">{t.amountRedeem}</label>
           <div className="relative mt-1.5">
-          <input id="redeem-amount" aria-invalid={Boolean(redeemError)} aria-describedby="redeem-amount-error" inputMode="decimal" value={redeemAmount} onChange={(e) => setRedeemAmount(e.target.value)} className="w-full rounded-xl border hairline bg-input-surface py-3 pl-4 pr-24 font-mono text-base text-foreground outline-none focus:border-gold/60" />
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-1.5 text-sm font-semibold text-gold-bright"><GlgTokenLogo className="h-6 w-6" />GLG</span>
+          <input id="redeem-amount" aria-invalid={Boolean(redeemError)} aria-describedby="redeem-amount-error" inputMode="decimal" value={redeemAmount} onChange={(e) => setRedeemAmount(e.target.value)} className="w-full rounded-xl border hairline bg-input-surface py-3 ps-4 pe-24 font-mono text-base text-foreground outline-none focus:border-gold/60" />
+          <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center gap-1.5 text-sm font-semibold text-gold-bright"><GlgTokenLogo className="h-6 w-6" />GLG</span>
           </div>
           {redeemError && <p id="redeem-amount-error" className="mt-2 text-sm text-rose">{redeemError}</p>}
           <fieldset className="mt-3">
-            <legend className="text-xs uppercase tracking-wider text-muted">Settlement</legend>
+            <legend className="text-xs uppercase tracking-wider text-muted">{t.settlement}</legend>
             <div className="mt-1.5 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
               {(["physical", "usdc"] as const).map((mode) => (
-                <button key={mode} type="button" onClick={() => setSettlement(mode)} aria-pressed={settlement === mode} className={`flex min-h-16 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition focus-visible:ring-2 focus-visible:ring-gold ${settlement === mode ? "border-gold/60 bg-gold/15 text-gold-bright" : "border-border text-muted hover:border-subtle-line hover:text-foreground"}`}>
-                  <SettlementIcon settlement={mode === "physical" ? "Physical delivery" : "USDC settlement"} size="sm" />
+                <button key={mode} type="button" onClick={() => setSettlement(mode)} aria-pressed={settlement === mode} className={`flex min-h-16 items-center gap-2.5 rounded-xl border px-3 py-3 text-start transition focus-visible:ring-2 focus-visible:ring-gold ${settlement === mode ? "border-gold/60 bg-gold/15 text-gold-bright" : "border-border text-muted hover:border-subtle-line hover:text-foreground"}`}>
+                  <SettlementIcon settlement={mode === "physical" ? t.physicalDelivery : t.usdcSettlement} size="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold leading-snug">{mode === "physical" ? "Physical delivery" : "USDC settlement"}</span>
-                    <span className={`mt-1 block text-xs leading-snug ${settlement === mode ? "text-foreground/80" : "text-muted-foreground"}`}>{mode === "physical" ? "Receive physical gold" : "Receive digital dollars"}</span>
+                    <span className="block text-sm font-semibold leading-snug">{mode === "physical" ? t.physicalDelivery : t.usdcSettlement}</span>
+                    <span className={`mt-1 block text-xs leading-snug ${settlement === mode ? "text-foreground/80" : "text-muted-foreground"}`}>{mode === "physical" ? t.receivePhysical : t.receiveDigital}</span>
                   </span>
                 </button>
               ))}
             </div>
           </fieldset>
           <button onClick={redeem} disabled={!ready || busy !== null} className="mt-4 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy === "redeem" ? "Waiting for signature and confirmation…" : "Sign & open redemption"}
+            {busy === "redeem" ? t.waitingSignature : t.signRedeem}
           </button>
-          {!ready && <p className="mt-3 text-sm text-muted-foreground">Connect a wallet and initialize your account to enable this action.</p>}
+          {!ready && <p className="mt-3 text-sm text-muted-foreground">{t.enableAction}</p>}
         </Panel>
         </div>
       </div>
 
-      <Panel eyebrow="Security" title="Transaction protection">
+      <Panel eyebrow={t.securityEyebrow} title={t.protectionTitle}>
         <Turnstile ref={sponsorWidget} action="sponsor" onToken={(t) => setTokens((p) => ({ ...p, sponsor: t }))} />
-        <p className="mt-2 text-sm text-muted">Complete this security check before sending GLG or opening a redemption. It protects your sponsored transactions from automated requests.</p>
+        <p className="mt-2 text-sm text-muted">{t.protectionBody}</p>
       </Panel>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel eyebrow="Your activity" title="Submitted Transactions">
+        <Panel eyebrow={t.activityEyebrow} title={t.submittedTitle}>
           {results.length === 0 ? (
             <div className="flex h-full flex-col justify-center gap-5 py-2">
               <div className="flex flex-col items-center text-center">
                 <span className="relative mb-3 flex h-16 w-16 items-center justify-center rounded-full border border-gold/35 bg-gold/5 shadow-[inset_0_0_0_1px_rgba(184,148,58,0.08)]">
                   <StellarLogo className="h-7 w-7 text-gold" />
-                  <GlgTokenLogo className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-full ring-2 ring-card" />
+                  <GlgTokenLogo className="absolute -bottom-0.5 -end-0.5 h-6 w-6 rounded-full ring-2 ring-card" />
                 </span>
-                <p className="font-display text-lg font-semibold text-foreground">Ready for signed Testnet activity</p>
-                <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">Every transaction you sign appears here immediately with a verifiable Explorer link.</p>
+                <p className="font-display text-lg font-semibold text-foreground">{t.emptyTitle}</p>
+                <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">{t.emptyBody}</p>
               </div>
               <ol className="space-y-2">
                 {[
-                  { n: "1", title: "GLG Trustline & Authorization", detail: "AUTH_REQUIRED issuer approval + 10 GLG allocation" },
-                  { n: "2", title: "Sponsored P2P Transfer", detail: "Fee-bump sponsored (0 XLM gas) + 5-way fee split" },
-                  { n: "3", title: "Redemption Escrow", detail: "Physical delivery or USDC settlement with 7-day timelock" },
+                  { n: "1", title: t.emptyItems[0].title, detail: t.emptyItems[0].detail },
+                  { n: "2", title: t.emptyItems[1].title, detail: t.emptyItems[1].detail },
+                  { n: "3", title: t.emptyItems[2].title, detail: t.emptyItems[2].detail },
                 ].map((item) => (
                   <li key={item.n} className="flex items-start gap-3 rounded-xl border border-border/80 bg-surface-subtle px-3 py-2.5">
                     <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-gold/10 font-mono text-[11px] font-semibold text-gold">{item.n}</span>
@@ -672,11 +675,11 @@ export function Playground() {
                 <li key={r.hash} className="rounded-xl border hairline bg-surface-subtle p-3">
                   <div className="flex items-center justify-between gap-3">
                     <span className="flex min-w-0 items-center gap-2 text-sm text-foreground"><GlgTokenLogo className="h-6 w-6" />{r.title}</span>
-                    <Badge tone="green">Confirmed</Badge>
+                    <Badge tone="green">{m.common.confirmed}</Badge>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-4 text-xs">
-                    <ExplorerLink href={explorer.tx(r.hash)}>Transaction {shortId(r.hash, 8, 6)}</ExplorerLink>
-                    {r.feeBumpHash && r.feeBumpHash !== r.hash && <ExplorerLink href={explorer.tx(r.feeBumpHash)}>Fee-bump {shortId(r.feeBumpHash, 8, 6)}</ExplorerLink>}
+                    <ExplorerLink href={explorer.tx(r.hash)}>{fmt(m.common.transaction, { id: shortId(r.hash, 8, 6) })}</ExplorerLink>
+                    {r.feeBumpHash && r.feeBumpHash !== r.hash && <ExplorerLink href={explorer.tx(r.feeBumpHash)}>{fmt(m.common.feeBump, { id: shortId(r.feeBumpHash, 8, 6) })}</ExplorerLink>}
                   </div>
                   {r.note && <p className="mt-1 flex items-center gap-2 text-sm text-muted">{r.note.includes("USDC") && <UsdcLogo className="h-5 w-5" />}{r.note}</p>}
                 </li>
@@ -685,7 +688,7 @@ export function Playground() {
           )}
           {holder && holder.redemptions.length > 0 && (
             <div className="mt-4 border-t hairline pt-4">
-              <p className="text-xs uppercase tracking-wider text-muted">Your redemptions</p>
+              <p className="text-xs uppercase tracking-wider text-muted">{t.yourRedemptions}</p>
               <ul className="mt-3 space-y-2">
                 {holder.redemptions.map((r) => <RedemptionRow key={r.id} redemption={r} />)}
               </ul>
@@ -693,17 +696,17 @@ export function Playground() {
           )}
         </Panel>
 
-        <Panel eyebrow="Live protocol state" title="Fee Pool & Escrow" action={<Link href="/" className="text-xs text-gold-bright hover:underline">Full dashboard →</Link>}>
+        <Panel eyebrow={t.liveEyebrow} title={t.feePoolTitle} action={<Link href="/" className="text-xs text-gold-bright hover:underline">{t.fullDashboard}</Link>}>
           {snapshot ? (
             <div className="space-y-4">
               <div>
                 <p className="flex items-center gap-2 font-display text-4xl font-semibold"><GlgTokenLogo className="h-8 w-8" /><span className="gold-text">{formatGrams(snapshot.fees.totalCollectedUg)} g</span></p>
-                <p className="text-sm text-muted">total fees collected</p>
+                <p className="text-sm text-muted">{t.totalFees}</p>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
                 {snapshot.fees.buckets.map((b) => (
                   <div key={b.key} className="rounded-lg border hairline p-2 text-center">
-                    <p className="min-w-0 break-words text-[11px] font-medium uppercase tracking-wide text-text-secondary sm:text-xs">{b.label}</p>
+                    <p className="min-w-0 break-words text-[11px] font-medium uppercase tracking-wide text-text-secondary sm:text-xs">{translateFeeBucket(locale, b.key, b.label)}</p>
                     <p className="font-display text-lg text-foreground">{b.shareBps / 100}%</p>
                     <p className="font-mono text-xs text-gold-bright">{formatGrams(b.amountUg)}</p>
                   </div>
@@ -711,15 +714,15 @@ export function Playground() {
               </div>
               <div className="border-t border-border pt-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-base font-semibold text-foreground">Latest redemptions</h3>
-                  <span className="text-sm text-muted-foreground">{snapshot.escrow.pendingCount} open</span>
+                  <h3 className="text-base font-semibold text-foreground">{t.latestRedemptions}</h3>
+                  <span className="text-sm text-muted-foreground">{fmt(m.dashboard.openCount, { n: snapshot.escrow.pendingCount })}</span>
                 </div>
                 {snapshot.escrow.redemptions.length > 0 ? (
                   <ul className="mt-3 space-y-2">
                     {[...snapshot.escrow.redemptions].reverse().slice(0, 5).map((r) => <RedemptionRow key={r.id} redemption={r} />)}
                   </ul>
                 ) : (
-                  <p className="mt-3 text-sm text-muted-foreground">No redemptions yet. Open a redemption to see it here.</p>
+                  <p className="mt-3 text-sm text-muted-foreground">{t.noRedemptionsYet}</p>
                 )}
               </div>
             </div>

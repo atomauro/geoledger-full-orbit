@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
+import { useI18n } from "@/components/locale-provider";
 
 const DEFAULT_VIEW = { x: 54, y: -28 };
 const MIN_ZOOM = 0.75;
@@ -87,6 +88,7 @@ function TraceLayer() {
 }
 
 export function SecureChip3D() {
+  const { m } = useI18n();
   const [view, setView] = useState(DEFAULT_VIEW);
   const [zoom, setZoom] = useState(1);
   const [dragging, setDragging] = useState(false);
@@ -233,7 +235,7 @@ export function SecureChip3D() {
   };
 
   return (
-    <div className="pcb-showcase">
+    <div className="pcb-showcase" dir="ltr">
       <div
         ref={sceneRef}
         className={`pcb-scene${dragging ? " is-dragging" : ""}`}
@@ -242,7 +244,7 @@ export function SecureChip3D() {
         onPointerUp={endPointer}
         onPointerCancel={endPointer}
         role="img"
-        aria-label="Interactive 3D model of the vault gateway PCB with a GLG-SE01 secure element and UHF RFID antenna. Drag to rotate, pinch or scroll to zoom."
+        aria-label={m.iot.chipLabel}
       >
         <div
           className="pcb-board"
@@ -286,12 +288,12 @@ export function SecureChip3D() {
         </div>
 
         <div className="pcb-toolbar" onPointerDown={(event) => event.stopPropagation()}>
-          <div className="pcb-zoom" role="group" aria-label="Zoom 3D module">
-            <button type="button" className="pcb-tool" aria-label="Zoom out" onClick={() => commitZoom(zoomRef.current - 0.15)}>
+          <div className="pcb-zoom" role="group" aria-label={m.iot.zoomGroup}>
+            <button type="button" className="pcb-tool" aria-label={m.iot.zoomOut} onClick={() => commitZoom(zoomRef.current - 0.15)}>
               <Minus aria-hidden className="h-4 w-4" />
             </button>
             <span className="pcb-zoom-value" aria-live="polite">{Math.round(zoom * 100)}%</span>
-            <button type="button" className="pcb-tool" aria-label="Zoom in" onClick={() => commitZoom(zoomRef.current + 0.15)}>
+            <button type="button" className="pcb-tool" aria-label={m.iot.zoomIn} onClick={() => commitZoom(zoomRef.current + 0.15)}>
               <Plus aria-hidden className="h-4 w-4" />
             </button>
           </div>
@@ -301,15 +303,15 @@ export function SecureChip3D() {
             aria-pressed={autoRotate}
             onClick={() => setAutoRotate((value) => !value)}
           >
-            Auto-rotate
+            {m.iot.autoRotate}
           </button>
           <button type="button" className="pcb-tool pcb-tool-wide" onClick={reset}>
             <RotateCcw aria-hidden className="h-3.5 w-3.5" />
-            Reset
+            {m.iot.reset}
           </button>
         </div>
       </div>
-      <p className="pcb-hint">Drag to rotate 3D module · Pinch or scroll to zoom</p>
+      <p className="pcb-hint">{m.iot.chipHint}</p>
     </div>
   );
 }

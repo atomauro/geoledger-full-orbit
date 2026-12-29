@@ -17,6 +17,8 @@ import {
   YAxis,
 } from "recharts";
 import { GOLD, chartAxis, chartTooltipStyle } from "./ui";
+import { useI18n } from "./locale-provider";
+import { fmt, translateFeeBucket } from "@/lib/i18n";
 
 const grams = (ug: string | number) => Number(ug) / 1_000_000;
 const usd = (e7: string | number) => Number(e7) / 1e7;
@@ -34,14 +36,15 @@ export function SolvencyChart({
   auditedUg: string;
   pendingEscrowUg: string;
 }) {
+  const { m } = useI18n();
   const data = [
-    { name: "Locked pure gold", value: grams(lockedUg), fill: GOLD },
-    { name: "External PoR audit", value: grams(auditedUg), fill: "var(--chart-audit)" },
-    { name: "Circulating GLG", value: grams(circulatingUg), fill: "var(--chart-blue)" },
-    { name: "GLG held in escrow", value: grams(pendingEscrowUg), fill: "var(--chart-violet)" },
+    { name: m.charts.locked, value: grams(lockedUg), fill: GOLD },
+    { name: m.charts.audited, value: grams(auditedUg), fill: "var(--chart-audit)" },
+    { name: m.charts.circulating, value: grams(circulatingUg), fill: "var(--chart-blue)" },
+    { name: m.charts.escrow, value: grams(pendingEscrowUg), fill: "var(--chart-violet)" },
   ];
   return (
-    <div className="h-[250px] w-full">
+    <div className="h-[250px] w-full" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 12, right: 8, left: -8, bottom: 0 }} barSize={44}>
           <defs>
@@ -53,10 +56,10 @@ export function SolvencyChart({
           <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="name" {...chartAxis} interval={0} tick={{ ...chartAxis.tick, fontSize: 12 }} />
           <YAxis {...chartAxis} tickFormatter={(v: number) => v.toLocaleString("en-US")} />
-          <Tooltip {...chartTooltipStyle} formatter={(v) => [fmtG(Number(v)), "Amount"]} />
+          <Tooltip {...chartTooltipStyle} formatter={(v) => [fmtG(Number(v)), m.charts.amount]} />
           <Bar dataKey="value" radius={[8, 8, 0, 0]}>
             {data.map((d) => (
-              <Cell key={d.name} fill={d.name === "Locked pure gold" ? "url(#solvGold)" : d.fill} fillOpacity={d.name === "Locked pure gold" ? 1 : 0.8} />
+              <Cell key={d.name} fill={d.name === m.charts.locked ? "url(#solvGold)" : d.fill} fillOpacity={d.name === m.charts.locked ? 1 : 0.8} />
             ))}
           </Bar>
         </BarChart>
@@ -75,18 +78,19 @@ export function OracleChart({
   medianE7: string;
   maxDeviationBps: number;
 }) {
+  const { m } = useI18n();
   const median = usd(medianE7);
   const band = (median * maxDeviationBps) / 10_000;
   const data = quotes.map((q, i) => {
     const price = usd(q.priceE7);
-    return { name: `Oracle ${i + 1}`, price, median, deviationBps: median ? ((price - median) / median) * 10_000 : 0 };
+    return { name: fmt(m.charts.oracle, { n: i + 1 }), price, median, deviationBps: median ? ((price - median) / median) * 10_000 : 0 };
   });
   const prices = data.map((d) => d.price);
   const lo = Math.min(...prices, median - band);
   const hi = Math.max(...prices, median + band);
   const pad = Math.max((hi - lo) * 0.6, median * 0.001);
   return (
-    <div className="h-[230px] w-full">
+    <div className="h-[230px] w-full" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 12, right: 12, left: 4, bottom: 0 }}>
           <defs>
@@ -107,8 +111,8 @@ export function OracleChart({
             {...chartTooltipStyle}
             formatter={(v, name) =>
               name === "median"
-                ? [`$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2 })}`, "Guarded median"]
-                : [`$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2 })}`, "XAU/USD quote"]
+                ? [`$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2 })}`, m.charts.guardedMedian]
+                : [`$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2 })}`, m.charts.quote]
             }
           />
           <ReferenceLine y={median + band} stroke="var(--chart-danger)" strokeDasharray="4 4" strokeOpacity={0.6} label={{ value: `+${maxDeviationBps} bps`, fill: "var(--chart-danger)", fontSize: 12, position: "insideTopRight" }} />
@@ -132,9 +136,10 @@ export const FEE_COLORS: Record<string, string> = {
 
 /** Donut of the 5-way fee split. */
 export function FeeDonut({ buckets, totalLabel }: { buckets: { key: string; label: string; shareBps: number }[]; totalLabel: string }) {
-  const data = buckets.map((b) => ({ name: b.label, value: b.shareBps / 100, key: b.key }));
+  const { m, locale } = useI18n();
+  const data = buckets.map((b) => ({ name: translateFeeBucket(locale, b.key, b.label), value: b.shareBps / 100, key: b.key }));
   return (
-    <div className="relative h-[220px] w-full">
+    <div className="relative h-[220px] w-full" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie data={data} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="92%" paddingAngle={2} stroke="none" startAngle={90} endAngle={-270}>
@@ -147,7 +152,7 @@ export function FeeDonut({ buckets, totalLabel }: { buckets: { key: string; labe
       </ResponsiveContainer>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-2xl font-bold tabular-nums text-foreground">{totalLabel}</span>
-        <span className="text-xs uppercase tracking-wider text-muted-foreground">grams in pool</span>
+        <span className="text-xs uppercase tracking-wider text-muted-foreground">{m.charts.gramsInPool}</span>
       </div>
     </div>
   );

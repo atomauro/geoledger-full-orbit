@@ -1,17 +1,20 @@
 "use client";
 
+import { useI18n } from "@/components/locale-provider";
+
 export function SkeletonBar({ className = "" }: { className?: string }) {
   return <span aria-hidden className={`geo-skeleton block rounded-md ${className}`} />;
 }
 
 /** Matches the exact height and layout of the 4 KPI Stat cards to avoid layout shift. */
 export function ReserveStatsSkeleton() {
+  const { m } = useI18n();
   return (
     <div
       className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4"
       role="status"
       aria-busy="true"
-      aria-label="Loading reserve metrics"
+      aria-label={m.skeleton.metrics}
     >
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="min-w-0 rounded-xl border border-border bg-card p-3.5 md:p-5">
@@ -32,8 +35,9 @@ export function ReserveStatsSkeleton() {
 
 /** Full-dashboard skeleton covering KPIs, Solvency/Vault, Price Guard/Fee Split, and Escrow. */
 export function DashboardSkeleton() {
+  const { m } = useI18n();
   return (
-    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading live protocol data">
+    <div className="space-y-6" role="status" aria-busy="true" aria-label={m.skeleton.protocol}>
       <ReserveStatsSkeleton />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -113,8 +117,9 @@ export function DashboardSkeleton() {
 
 /** Skeleton for the /docs live telemetry panel. */
 export function DocsTelemetrySkeleton() {
+  const { m } = useI18n();
   return (
-    <div className="mt-5 space-y-5" role="status" aria-busy="true" aria-label="Loading live telemetry">
+    <div className="mt-5 space-y-5" role="status" aria-busy="true" aria-label={m.skeleton.telemetry}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="rounded-xl border border-border/80 bg-background/40 p-4">
@@ -141,8 +146,9 @@ export function DocsTelemetrySkeleton() {
 
 /** Skeleton for the /terminal Fee Pool & Escrow panel. */
 export function TerminalProtocolSkeleton() {
+  const { m } = useI18n();
   return (
-    <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading protocol state">
+    <div className="space-y-4" role="status" aria-busy="true" aria-label={m.skeleton.state}>
       <div>
         <SkeletonBar className="h-10 w-40" />
         <SkeletonBar className="mt-2 h-3.5 w-28" />

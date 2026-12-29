@@ -6,10 +6,13 @@ import { CONTRACTS, explorer } from "@/lib/deployment";
 import { formatGrams } from "@/lib/format";
 import { formatExactClock, formatRelativeTime, type ConnectionStatus } from "@/lib/client/snapshot-store";
 import { StellarLogo } from "@/components/brand/StellarLogo";
+import type { Messages } from "@/lib/i18n";
 import { useProtocolSnapshot } from "@/components/protocol-provider";
+import { useI18n } from "@/components/locale-provider";
+import { fmt } from "@/lib/i18n";
 
 interface StatusVisual {
-  label: string;
+  label: ConnectionStatus;
   pillClass: string;
   dotClass: string;
   pingClass: string;
@@ -17,25 +20,25 @@ interface StatusVisual {
 
 const STATUS_VISUALS: Record<ConnectionStatus, StatusVisual> = {
   live: {
-    label: "Operational · Live",
+    label: "live",
     pillClass: "border-emerald-500/30 bg-emerald-500/10 text-success",
     dotClass: "bg-emerald-500",
     pingClass: "bg-emerald-400",
   },
   syncing: {
-    label: "Syncing…",
+    label: "syncing",
     pillClass: "border-gold/35 bg-gold/10 text-gold",
     dotClass: "bg-gold",
     pingClass: "bg-gold",
   },
   cached: {
-    label: "Cached · Reconnecting",
+    label: "cached",
     pillClass: "border-amber-500/35 bg-amber-500/10 text-warning",
     dotClass: "bg-amber-500",
     pingClass: "bg-amber-400",
   },
   degraded: {
-    label: "Degraded · Retrying",
+    label: "degraded",
     pillClass: "border-red-500/35 bg-red-500/10 text-danger",
     dotClass: "bg-red-500",
     pingClass: "bg-red-400",
@@ -57,13 +60,14 @@ function subsystemDot(tone: SubsystemTone): string {
   return "bg-red-500";
 }
 
-function subsystemLabel(tone: SubsystemTone): { text: string; className: string } {
-  if (tone === "ok") return { text: "Healthy", className: "text-success" };
-  if (tone === "warn") return { text: "Cached", className: "text-warning" };
-  return { text: "Degraded", className: "text-danger" };
+function subsystemLabel(tone: SubsystemTone, m: Messages): { text: string; className: string } {
+  if (tone === "ok") return { text: m.status.healthy, className: "text-success" };
+  if (tone === "warn") return { text: m.status.cachedShort, className: "text-warning" };
+  return { text: m.status.degradedShort, className: "text-danger" };
 }
 
 export function ConnectionStatusPopover() {
+  const { m, locale } = useI18n();
   const { data, status, isRefreshing, clientLatencyMs, lastSyncedAt, refresh } = useProtocolSnapshot();
   const [open, setOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -125,14 +129,15 @@ export function ConnectionStatusPopover() {
   const ledgerNumber = data?.meta?.ledger ?? data?.ledger ?? null;
   const dataSourceLabel =
     status === "live"
-      ? "Live on-chain"
+      ? m.status.liveOnChain
       : data
-        ? "Cached snapshot"
+        ? m.status.cachedSnapshot
         : status === "syncing"
-          ? "Syncing…"
-          : "Reconnecting";
+          ? m.common.syncing
+          : m.status.reconnecting;
 
-  const relativeSynced = formatRelativeTime(lastSyncedAt, nowMs);
+  const relativeSynced = formatRelativeTime(lastSyncedAt, nowMs, locale);
+  const statusLabel = m.status[status];
   const exactClock = formatExactClock(lastSyncedAt);
 
   return (
@@ -155,7 +160,7 @@ export function ConnectionStatusPopover() {
         }}
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={`Network status: ${visual.label}. Stellar Testnet Protocol 30`}
+        aria-label={fmt(m.status.buttonLabel, { status: statusLabel })}
         className={`inline-flex h-9 items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition-all duration-200 hover:shadow-[0_4px_16px_-6px_rgba(212,175,55,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:text-sm ${visual.pillClass}`}
       >
         <span className="relative flex h-2 w-2 shrink-0">
@@ -166,16 +171,16 @@ export function ConnectionStatusPopover() {
         </span>
         <StellarLogo className="h-5 w-5 shrink-0" />
         <span className="hidden sm:inline lg:hidden">Testnet</span>
-        <span className="hidden lg:inline">Stellar Testnet</span>
+        <span className="hidden lg:inline">{m.common.stellarTestnet}</span>
       </button>
 
       {open && (
         <div
           role="dialog"
-          aria-label="Stellar Testnet connection and protocol health"
+          aria-label={m.status.dialogLabel}
           onMouseEnter={cancelClose}
           onMouseLeave={scheduleClose}
-          className="fixed inset-x-3 top-[4.5rem] z-50 mx-auto w-auto max-w-[384px] overflow-hidden rounded-2xl border border-[var(--pop-border)] bg-popover/98 text-popover-foreground shadow-[var(--pop-shadow)] backdrop-blur-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[376px]"
+          className="fixed inset-x-3 top-[4.5rem] z-50 mx-auto w-auto max-w-[384px] overflow-hidden rounded-2xl border border-[var(--pop-border)] bg-popover/98 text-popover-foreground shadow-[var(--pop-shadow)] backdrop-blur-xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2.5 sm:w-[376px]"
         >
           {/* Top header */}
           <div className="border-b border-border/70 bg-gradient-to-br from-gold/[0.09] via-transparent to-transparent px-4 py-3.5">
@@ -187,7 +192,7 @@ export function ConnectionStatusPopover() {
                   )}
                   <span className={`relative inline-flex h-2 w-2 rounded-full ${visual.dotClass}`} />
                 </span>
-                {visual.label}
+                {statusLabel}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 font-mono text-[11px] font-medium text-gold">
                 Protocol 30 · Soroban
@@ -195,9 +200,9 @@ export function ConnectionStatusPopover() {
             </div>
             <div className="mt-2.5 flex items-center gap-2">
               <StellarLogo className="h-5 w-5 text-foreground" />
-              <p className="text-sm font-semibold tracking-tight text-foreground">Stellar Testnet</p>
-              <span className="ml-auto font-mono text-[11px] text-muted-foreground">
-                {data?.meta?.contractsCount ?? CONTRACT_LINKS.length} contracts verified
+              <p className="text-sm font-semibold tracking-tight text-foreground">{m.common.stellarTestnet}</p>
+              <span className="ms-auto font-mono text-[11px] text-muted-foreground">
+                {fmt(m.status.contractsVerified, { n: data?.meta?.contractsCount ?? CONTRACT_LINKS.length })}
               </span>
             </div>
           </div>
@@ -207,27 +212,27 @@ export function ConnectionStatusPopover() {
             <div className="grid grid-cols-2 gap-2">
               <TelemetryCell
                 icon={Clock}
-                label="Last synced"
+                label={m.status.lastSynced}
                 value={relativeSynced}
-                sub={exactClock || "Awaiting sync"}
+                sub={exactClock || m.status.awaitingSync}
               />
               <TelemetryCell
                 icon={Activity}
-                label="API latency"
+                label={m.status.apiLatency}
                 value={clientLatencyMs != null ? `${clientLatencyMs} ms` : "—"}
-                sub={data?.meta?.latencyMs ? `RPC ${data.meta.latencyMs} ms` : "Round-trip"}
+                sub={data?.meta?.latencyMs ? `RPC ${data.meta.latencyMs} ms` : m.status.roundTrip}
               />
               <TelemetryCell
                 icon={Cpu}
-                label="Latest ledger"
+                label={m.status.latestLedger}
                 value={ledgerNumber != null ? `#${ledgerNumber.toLocaleString("en-US")}` : "Testnet RPC"}
-                sub="Soroban Testnet"
+                sub={m.common.stellarTestnet}
               />
               <TelemetryCell
                 icon={Database}
-                label="Data source"
+                label={m.status.dataSource}
                 value={dataSourceLabel}
-                sub={status === "live" ? "Direct RPC verified" : "Stale-while-revalidate"}
+                sub={status === "live" ? m.status.directRpc : m.status.staleRevalidate}
               />
             </div>
 
@@ -235,7 +240,7 @@ export function ConnectionStatusPopover() {
             <div>
               <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 <Server className="h-3 w-3 text-gold" />
-                Subsystem health
+                {m.status.subsystemHealth}
               </p>
               <div className="divide-y divide-border/60 rounded-xl border border-border/80 bg-surface-subtle/80">
                 {[
@@ -243,14 +248,14 @@ export function ConnectionStatusPopover() {
                   { name: "Horizon API", host: "horizon-testnet.stellar.org", tone: horizonTone },
                   { name: "Protocol API", host: "Cloudflare Edge", tone: apiTone },
                 ].map((sub) => {
-                  const lbl = subsystemLabel(sub.tone);
+                  const lbl = subsystemLabel(sub.tone, m);
                   return (
                     <div key={sub.name} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
                       <div className="flex min-w-0 items-center gap-2">
                         <span className={`h-2 w-2 shrink-0 rounded-full ${subsystemDot(sub.tone)}`} />
                         <span className="font-medium text-foreground">{sub.name}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-right">
+                      <div className="flex items-center gap-2 text-end">
                         <span className="hidden truncate font-mono text-[11px] text-muted-foreground min-[360px]:inline">
                           {sub.host}
                         </span>
@@ -267,22 +272,24 @@ export function ConnectionStatusPopover() {
               <div>
                 <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   <Gauge className="h-3 w-3 text-gold" />
-                  DeFi health &amp; 24h mint cap
+                  {m.status.defiHealth}
                 </p>
                 <div className="rounded-xl border border-border/80 bg-surface-subtle/80 px-3 py-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2 font-medium text-foreground">
                       <span className={`h-2 w-2 rounded-full ${data.health.healthy && !data.mintRateLimit.paused ? "bg-success" : "bg-warning"}`} />
-                      Protocol health
+                      {m.status.protocolHealth}
                     </span>
                     <span className={`font-medium ${data.health.healthy && !data.mintRateLimit.paused ? "text-success" : "text-warning"}`}>
-                      {data.mintRateLimit.paused ? "Paused" : data.health.healthy ? "Healthy" : "Degraded"}
+                      {data.mintRateLimit.paused ? m.status.paused : data.health.healthy ? m.status.healthy : m.status.degradedShort}
                     </span>
                   </div>
                   <div className="mt-1.5 flex items-center justify-between gap-2 text-muted-foreground">
                     <span>
-                      Minting {data.health.canMint && !data.mintRateLimit.paused ? "open" : "halted"} · Redemptions{" "}
-                      {data.health.canRedeem ? "open" : "halted"}
+                      {fmt(m.status.mintingState, {
+                        mint: data.health.canMint && !data.mintRateLimit.paused ? m.status.open : m.status.halted,
+                        redeem: data.health.canRedeem ? m.status.open : m.status.halted,
+                      })}
                     </span>
                     <span className="font-mono tabular-nums text-foreground">
                       {formatGrams(data.mintRateLimit.mintedInWindowUg, 2)} / {formatGrams(data.mintRateLimit.maxDailyMintUg, 2)} g
@@ -296,7 +303,7 @@ export function ConnectionStatusPopover() {
             <div>
               <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 <ShieldCheck className="h-3 w-3 text-gold" />
-                Verified on-chain contracts
+                {m.status.verifiedContracts}
               </p>
               <div className="grid grid-cols-2 gap-1.5">
                 {CONTRACT_LINKS.map((item) => (
@@ -319,7 +326,7 @@ export function ConnectionStatusPopover() {
           <div className="flex items-center justify-between gap-3 border-t border-border/70 bg-surface-subtle/70 px-4 py-2.5">
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
               <CheckCircle2 className="h-3.5 w-3.5 text-gold" />
-              Auto-sync every 30s
+              {m.status.autoSync}
             </span>
             <button
               type="button"
@@ -328,7 +335,7 @@ export function ConnectionStatusPopover() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-gold/35 bg-gold/10 px-2.5 py-1 text-xs font-semibold text-gold transition-colors hover:bg-gold/20 disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-              {isRefreshing ? "Syncing…" : "Refresh now"}
+              {isRefreshing ? m.common.syncing : m.status.refreshNow}
             </button>
           </div>
         </div>

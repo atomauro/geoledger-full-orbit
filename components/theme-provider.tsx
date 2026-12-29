@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { Moon, Sun } from "lucide-react";
 import { parseTheme, THEME_COLORS, THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
+import { useI18n } from "@/components/locale-provider";
 
 interface ThemeContextValue {
   theme: Theme;
@@ -85,7 +86,8 @@ export function useTheme(): ThemeContextValue {
 
 export function ThemeToggle({ variant = "icon", className = "" }: { variant?: "icon" | "menu"; className?: string }) {
   const { theme, toggleTheme } = useTheme();
-  const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  const { m } = useI18n();
+  const label = theme === "dark" ? m.theme.toLight : m.theme.toDark;
   const icons = (
     <>
       <Sun aria-hidden="true" className="hidden h-[18px] w-[18px] shrink-0 text-gold dark:block" />
@@ -97,9 +99,9 @@ export function ThemeToggle({ variant = "icon", className = "" }: { variant?: "i
     return (
       <button type="button" onClick={toggleTheme} aria-label={label} title={label} className={className}>
         {icons}
-        <span className="flex-1">Appearance</span>
-        <span aria-hidden="true" className="text-sm text-muted-foreground dark:hidden">Light</span>
-        <span aria-hidden="true" className="hidden text-sm text-muted-foreground dark:inline">Dark</span>
+        <span className="flex-1">{m.theme.appearance}</span>
+        <span aria-hidden="true" className="text-sm text-muted-foreground dark:hidden">{m.theme.light}</span>
+        <span aria-hidden="true" className="hidden text-sm text-muted-foreground dark:inline">{m.theme.dark}</span>
       </button>
     );
   }

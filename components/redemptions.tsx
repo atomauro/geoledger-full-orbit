@@ -1,6 +1,10 @@
+"use client";
+
 import { formatGrams } from "@/lib/format";
 import { UsdcLogo } from "./brand/UsdcLogo";
 import { GlgTokenLogo } from "./brand/GlgTokenLogo";
+import { useI18n } from "./locale-provider";
+import { translateRedemptionStatus, translateSettlement } from "@/lib/i18n";
 
 export function SettlementIcon({ settlement, size = "md" }: { settlement: string; size?: "sm" | "md" }) {
   const usdc = settlement.toLowerCase().includes("usdc");
@@ -17,6 +21,7 @@ export function SettlementIcon({ settlement, size = "md" }: { settlement: string
 }
 
 export function RedemptionStatus({ status }: { status: string }) {
+  const { m, locale } = useI18n();
   const tone =
     status === "Pending" || status === "Open"
       ? "border-amber-400/30 bg-amber-400/10 text-warning-soft"
@@ -26,12 +31,13 @@ export function RedemptionStatus({ status }: { status: string }) {
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${tone}`}>
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-      {status === "Pending" ? "Open" : status}
+      {status === "Pending" || status === "Open" ? m.redemptions.open : translateRedemptionStatus(locale, status)}
     </span>
   );
 }
 
 export function RedemptionRow({ redemption: r }: { redemption: { id: number; amountUg: string; status: string; settlement: string } }) {
+  const { locale } = useI18n();
   return (
     <li className="flex items-center gap-3 rounded-xl border border-border/80 bg-background/40 p-3 transition-colors hover:border-border">
       {r.settlement.toLowerCase().includes("usdc") ? (
@@ -50,7 +56,7 @@ export function RedemptionRow({ redemption: r }: { redemption: { id: number; amo
               <path d="m8.5 4-2 6h11l-2-6h-7ZM4.5 13 2 20h9l-2-7h-4.5ZM15 13l-2 7h9l-2.5-7H15Z" />
             </svg>
           )}
-          <span>{r.settlement}</span>
+          <span>{translateSettlement(locale, r.settlement)}</span>
         </p>
       </div>
       <RedemptionStatus status={r.status} />

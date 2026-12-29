@@ -85,7 +85,7 @@ export function Badge({ children, tone = "gold", dot }: { children: ReactNode; t
   const map: Record<BadgeTone, Tone> = { gold: "gold", green: "ok", red: "danger", neutral: "neutral", blue: "info" };
   const t = map[tone];
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${toneChip[t]}`}>
+    <span className={`inline-flex items-center gap-1.5 max-w-full whitespace-normal rounded-full border px-2.5 py-0.5 text-xs font-medium ${toneChip[t]}`}>
       {dot && <span className={`h-1.5 w-1.5 rounded-full ${toneFill[t]}`} />}
       {children}
     </span>
@@ -94,7 +94,7 @@ export function Badge({ children, tone = "gold", dot }: { children: ReactNode; t
 
 export function Pill({ tone = "neutral", icon: Icon, dot, className = "", children }: { tone?: Tone; icon?: LucideIcon; dot?: boolean; className?: string; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${toneChip[tone]} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 max-w-full whitespace-normal rounded-full border px-2.5 py-0.5 text-xs font-medium ${toneChip[tone]} ${className}`}>
       {dot && <span className={`h-1.5 w-1.5 rounded-full ${toneFill[tone]}`} />}
       {Icon && <Icon className="h-3 w-3" />}
       {children}
@@ -130,7 +130,7 @@ export function Stat({
       </div>
       <p className="mt-2 text-xl font-bold leading-tight tracking-tight text-foreground tabular-nums [overflow-wrap:anywhere] md:text-2xl">
         {value}
-        {unit && <span className="ml-1.5 text-sm font-medium text-muted-foreground">{unit}</span>}
+        {unit && <span className="ms-1.5 text-sm font-medium text-muted-foreground">{unit}</span>}
       </p>
       {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
     </div>
@@ -145,7 +145,7 @@ export function ExplorerLink({ href, children, className = "", branded = false }
       rel="noreferrer"
       className={`inline-flex items-center gap-1 font-mono text-xs text-foreground underline-offset-4 transition-colors hover:text-gold hover:underline ${className}`}
     >
-      {branded && <StellarLogo className="mr-1 h-4 w-4" />}
+      {branded && <StellarLogo className="me-1 h-4 w-4" />}
       {children}
       <ExternalLink aria-hidden className="h-3 w-3 shrink-0" />
     </a>
@@ -156,7 +156,7 @@ export function KeyValue({ label, children }: { label: ReactNode; children: Reac
   return (
     <div className="flex items-center justify-between gap-4 border-b border-border/60 py-2.5 last:border-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-right text-sm text-foreground">{children}</dd>
+      <dd className="text-end text-sm text-foreground">{children}</dd>
     </div>
   );
 }

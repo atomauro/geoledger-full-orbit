@@ -8,12 +8,14 @@ import { ThemeToggle } from "@/components/theme-provider";
 import { GithubIcon } from "@/components/brand/GithubIcon";
 import { ConnectionStatusPopover } from "@/components/connection-popover";
 import { REPO_URL } from "@/lib/deployment";
+import { useI18n } from "@/components/locale-provider";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 const nav = [
-  { href: "/", label: "Dashboard" },
-  { href: "/terminal", label: "Gold Terminal" },
-  { href: "/docs", label: "Protocol Docs" },
-];
+  { href: "/", key: "dashboard" },
+  { href: "/terminal", key: "terminal" },
+  { href: "/docs", key: "docs" },
+] as const;
 
 export function BrandLogo({ size = 36, className = "" }: { size?: number; className?: string }) {
   return (
@@ -44,20 +46,21 @@ export function BrandLogo({ size = 36, className = "" }: { size?: number; classN
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const { m } = useI18n();
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
       <div className="mx-auto grid min-h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] py-2 md:py-0 items-center gap-2 px-3 min-[380px]:px-4 sm:gap-3 md:h-[4.5rem] md:px-6 lg:flex lg:justify-between">
-        <Link href="/" className="flex min-w-0 items-center justify-start gap-2.5" aria-label="GeoLedger Full Orbit home">
+        <Link href="/" className="flex min-w-0 items-center justify-start gap-2.5" aria-label={m.nav.home}>
           <BrandLogo size={36} className="md:!h-10" />
           <span className="flex flex-col leading-none">
             <span className="text-base font-semibold tracking-tight text-foreground lg:text-lg">
               Geo<span className="text-gold">Ledger</span>
             </span>
-            <span className="mt-1 whitespace-nowrap font-mono text-xs uppercase tracking-[0.06em] sm:tracking-[0.22em] text-gold dark:text-gold/80">Full Orbit<span className="hidden min-[380px]:inline"> · Stellar</span></span>
+            <span className="mt-1 hidden whitespace-nowrap font-mono text-xs uppercase tracking-[0.06em] sm:tracking-[0.22em] text-gold dark:text-gold/80 lg:block">Full Orbit<span className="hidden min-[380px]:inline"> · Stellar</span></span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+        <nav className="hidden items-center gap-1 lg:flex" aria-label={m.nav.primary}>
           {nav.map((item) => {
             const active = pathname === item.href;
             return (
@@ -69,7 +72,7 @@ export function SiteHeader() {
                   active ? "border border-gold/35 bg-gold/10 font-semibold text-foreground" : "border border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {item.label}
+                {m.nav[item.key]}
               </Link>
             );
           })}
@@ -77,11 +80,12 @@ export function SiteHeader() {
 
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 md:gap-3">
           <ConnectionStatusPopover />
+          <LanguageSwitcher />
           <a
             href={REPO_URL}
             target="_blank"
             rel="noreferrer"
-            aria-label="Source on GitHub"
+            aria-label={m.nav.sourceOnGithub}
             className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:border-gold/40 hover:text-foreground md:flex"
           >
             <GithubIcon className="h-4 w-4" />
@@ -89,11 +93,11 @@ export function SiteHeader() {
           <ThemeToggle />
           <Link
             href="/terminal"
-            aria-label="Open Terminal"
+            aria-label={m.nav.openTerminal}
             className="gold-gradient-btn inline-flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 sm:px-3.5 text-xs font-semibold transition-opacity hover:opacity-90 sm:px-4 sm:text-sm"
           >
-            <span className="min-[440px]:hidden">Terminal</span><span className="hidden min-[440px]:inline">Open Terminal</span>
-            <ArrowUpRight aria-hidden="true" className="hidden h-3.5 w-3.5 min-[440px]:block" />
+            <span className="min-[440px]:hidden">{m.nav.terminalShort}</span><span className="hidden min-[440px]:inline">{m.nav.openTerminal}</span>
+            <ArrowUpRight aria-hidden="true" className="hidden h-3.5 w-3.5 min-[440px]:block rtl:-scale-x-100" />
           </Link>
         </div>
       </div>
@@ -102,6 +106,7 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const { m } = useI18n();
   return (
     <footer className="border-t border-border/60">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between md:px-6">
@@ -111,7 +116,7 @@ export function SiteFooter() {
             <p className="text-sm font-semibold text-foreground">
               Geo<span className="text-gold">Ledger</span> <span className="font-normal text-muted-foreground">Full Orbit</span>
             </p>
-            <p>Institutional gold RWA · Stellar Testnet (Protocol 30)</p>
+            <p>{m.footer.tagline}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-4">
@@ -123,13 +128,13 @@ export function SiteFooter() {
               className="inline-flex items-center gap-1.5 hover:text-gold"
             >
               <Image src="/atomauro-logo.png" alt="" width={18} height={18} unoptimized className="h-[18px] w-[18px] rounded-full object-contain" />
-              Made by Atomauro
+              {m.footer.madeBy}
             </a>
             <a
               href="https://www.linkedin.com/in/mauricio-henao%E2%9A%9B%EF%B8%8F-844915146/"
               target="_blank"
               rel="noreferrer"
-              aria-label="Mauricio Henao on LinkedIn"
+              aria-label={m.footer.linkedin}
               className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-gold"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 fill-current">
@@ -139,9 +144,9 @@ export function SiteFooter() {
           </span>
           <a className="hover:text-gold" href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
           <Link className="hover:text-gold" href="/docs#stellar-toml">stellar.toml</Link>
-          <a className="hover:text-gold" href="/api/health">API health</a>
-          <Link className="hover:text-gold" href="/terminal">Gold Terminal</Link>
-          <Link className="hover:text-gold" href="/docs">Docs</Link>
+          <a className="hover:text-gold" href="/api/health">{m.footer.apiHealth}</a>
+          <Link className="hover:text-gold" href="/terminal">{m.nav.terminal}</Link>
+          <Link className="hover:text-gold" href="/docs">{m.footer.docs}</Link>
         </div>
       </div>
     </footer>
