@@ -107,3 +107,11 @@ describe("transaction building API", () => {
     expect(mocks.trustline).toHaveBeenCalledWith(alice);
   });
 });
+
+describe("strict request schemas", () => {
+  it("rejects unexpected fields instead of ignoring them", async () => {
+    const res = await POST(request({ ...transfer, feeBump: true }));
+    expect(res.status).toBe(400);
+    expect(mocks.build).not.toHaveBeenCalled();
+  });
+});

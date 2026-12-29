@@ -17,6 +17,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { ACCOUNTS, CONTRACTS, GLG_ISSUER, HORIZON_URL, PILOT_PARCEL } from "@/lib/deployment";
 import { server } from "./simulate";
+import { FEE_BUMP_SURCHARGE_STROOPS } from "./sponsor-policy";
 import { AppError, TIMEOUT_MESSAGE, withTimeout } from "@/lib/errors";
 
 Config.setTimeout(20_000);
@@ -155,7 +156,7 @@ export async function sponsorAndSubmit(inner: Transaction, sponsorSecret: string
   const sponsor = Keypair.fromSecret(sponsorSecret);
   if (sponsor.publicKey() !== ACCOUNTS.sponsor) throw new Error("Sponsor key mismatch.");
   const innerFee = BigInt(inner.fee);
-  const bumpFee = (innerFee + 10_000n).toString();
+  const bumpFee = (innerFee + BigInt(FEE_BUMP_SURCHARGE_STROOPS)).toString();
   const feeBump = TransactionBuilder.buildFeeBumpTransaction(sponsor, bumpFee, inner, Networks.TESTNET);
   feeBump.sign(sponsor);
 

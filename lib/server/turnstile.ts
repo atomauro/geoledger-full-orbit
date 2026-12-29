@@ -52,10 +52,10 @@ export async function verifyTurnstile(opts: TurnstileOptions): Promise<Turnstile
       ? "Your security check expired or was already used. Complete the new security check and try again."
       : "Security check failed. Complete the new security check and try again.",
   };
-  if (result.action && result.action !== opts.expectedAction) {
+  if (result.action !== opts.expectedAction) {
     return { ok: false, bypassed: false, reason: "Bot check action mismatch." };
   }
-  if (opts.hostnames.size > 0 && result.hostname && !opts.hostnames.has(result.hostname)) {
+  if (opts.hostnames.size > 0 && (!result.hostname || !opts.hostnames.has(result.hostname))) {
     return { ok: false, bypassed: false, reason: "Bot check hostname mismatch." };
   }
   return { ok: true, bypassed: false };

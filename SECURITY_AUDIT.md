@@ -65,3 +65,41 @@ Clippy reported style and clarity lints only: inconsistent digit grouping in dat
 - Cross-origin POST: rejected with 403.
 - Invalid XDR and invalid public key: rejected with 400.
 - End-to-end onboarding, sponsored P2P transfer, and redemption request succeeded on Stellar Testnet through both the Next.js dev server and the Worker runtime.
+
+## 18-Point Application Security Audit
+
+Date: December 29, 2026
+Scope: Soroban contracts (`contracts/`), Next.js routes and components (`app/`, `components/`, `lib/`), the standalone Cloudflare Worker (`worker/api.ts`), and the Cloudflare Pages advanced-mode proxy that serves `orbit-geoledger.atomauro.com`.
+Method: manual code review, pattern searches for dangerous sinks, live probes against `https://orbit-geoledger.atomauro.com`, and the automated test suites.
+
+| # | Risk | Evidence | Result |
+| --- | --- | --- | --- |
+| 1 | SQL injection | No SQL database is used. State lives in Soroban contracts, Stellar Horizon/RPC, and Cloudflare KV with fixed key prefixes. `/api/account?address=` accepts only valid Ed25519 public keys. | N/A (no SQL surface) |
+| 2 | Cross-site scripting | No `dangerouslySetInnerHTML`, `innerHTML`, `document.write`, or `eval` in application code. React escapes rendered values. Explorer links are built from validated addresses and hashes. CSP: `default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`; `'unsafe-inline'` remains for Next.js hydration scripts. | Pass |
+| 3 | Cross-site request forgery | `guardOrigin` runs first on every POST route (`/api/onboarding`, `/api/sponsor`, `/api/tx/build`). Cross-origin browser requests get 403 (verified live). Bodies must be `application/json` (415 otherwise), which blocks HTML form posts. No authentication cookies exist. | Pass |
+| 4 | Server-side request forgery | Server-side `fetch` targets are fixed: Turnstile siteverify and Friendbot (address passed through `encodeURIComponent` after key validation). Horizon and RPC URLs come from `contracts/deployments/testnet.json`. The Pages proxy builds upstream URLs from the request path on a fixed origin; path normalization kept traversal probes on static 404s (verified live). | Pass |
+| 5 | Misconfigured CORS | API responses send no `Access-Control-Allow-Origin` header, and no route allows credentials. `Access-Control-Allow-Origin: *` appears only on public `stellar.toml` (required by SEP-1) and on public static assets served by Pages. | Pass |
+| 6 | Remote code execution | No `eval`, `new Function`, or dynamic imports of user input. `child_process` appears only in `scripts/classic.mjs`, a local deployment script that calls `execFileSync` with fixed arguments and is not part of the deployed runtime. | Pass |
+| 7 | Prompt injection | The application makes no LLM or AI model calls and builds no prompts. | N/A |
+| 8 | Session hijacking | No cookies are issued. The KV onboarding session expires after 15 minutes, is keyed by the validated address, and now stores the client IP that passed Turnstile; reuse from another IP requires a new Turnstile check. The ephemeral Testnet key stays in `sessionStorage` of the same tab. | Pass (hardened) |
+| 9 | Exposed API keys | The only `NEXT_PUBLIC_*` value is the public Turnstile site key. Issuer, treasury, sponsor, and Turnstile secrets are encrypted Worker secrets. `.env*` files are gitignored. Secret scan of `git ls-files`, `git log -p --all`, and the live client bundle found no Stellar secret seeds or Turnstile secrets. | Pass |
+| 10 | Unprotected endpoints | `/api/onboarding` and `/api/sponsor` require Turnstile (verified live: 403 without a token) plus per-IP KV rate limits. Starter grants are limited to once per address, 3 per IP per day, and 30 per day globally. `/api/tx/build` only builds unsigned XDR, is origin-checked and rate-limited (40 per 10 minutes). GET routes are read-only. Unknown `/api/*` paths return 404; unsupported methods return 405. | Pass |
+| 11 | Mass assignment | Every POST body is parsed with a strict Zod schema (`z.strictObject`), so unexpected fields are rejected with 400. Handlers read only named fields. | Pass (hardened) |
+| 12 | Unverified webhooks | No webhook endpoints exist. | N/A |
+| 13 | Public storage buckets | `GUARD_KV` is bound only to the Worker and is never exposed through a route. Public assets contain logos, images, and static pages only. | Pass |
+| 14 | Input validation | Live results: negative, decimal, and oversized amounts return 400; zero and amounts above 5 GLG return 400; invalid keys and contract addresses return 400; self-transfer returns 400; malformed XDR returns 400; non-JSON returns 415; bodies over 32 KB return 413; malformed JSON returns 400. Sponsored envelopes re-check amount bounds, source match, and recipient authorization. | Pass |
+| 15 | File upload validation | No upload endpoints exist. A multipart POST to `/api/upload` returns 404. | N/A |
+| 16 | Excessive sponsor permissions | The sponsor only wraps a user-signed envelope in a fee-bump. Exactly one operation is allowed: `transfer_p2p_with_fee` on the controller, `request_redemption` or `cancel_expired_redemption` on the escrow, or a GLG trustline. Fee-bump envelopes, unsigned transactions, mismatched operation sources, and non-source-account Soroban auth are rejected. The inner fee plus the fee-bump surcharge is now capped at 0.5 XLM total. | Pass (hardened) |
+| 17 | Privilege escalation | Every privileged contract entry point requires authorization: admin (`set_admin` also requires the new admin), relayer, compliance officer, vault operator, custodian, governor, auditor, registered oracle, registered escrow, or the holder. Roles are separated, and `set_admin` uses a two-step confirmation. No HTTP route exposes admin contract calls. | Pass |
+| 18 | Authentication bypass | Turnstile bypass applies only when `NODE_ENV === "development"` and the secret is unset; production fails closed without a secret. The deployed Worker bundle compiles the development flag to `false`. No query-parameter or header bypass exists. Turnstile verification now rejects responses with a missing or mismatched action or hostname. | Pass (hardened) |
+
+Summary: 14 Pass, 4 N/A (SQL injection, prompt injection, webhooks, file uploads), 0 open vulnerabilities.
+
+### Hardening applied in this audit
+
+1. Turnstile verification fails closed when the siteverify response omits `action` or `hostname`.
+2. The 15-minute onboarding session is bound to the client IP that completed Turnstile, both for onboarding follow-ups and for sponsored trustlines.
+3. POST bodies use strict Zod objects, so unknown fields are rejected.
+4. The sponsorship fee ceiling now includes the fee-bump surcharge, keeping the sponsor payment at or below 0.5 XLM.
+
+Residual notes: CSP keeps `'unsafe-inline'` for scripts because Next.js static export does not emit nonces. KV rate-limit counters are eventually consistent, which is acceptable for Testnet abuse throttling.

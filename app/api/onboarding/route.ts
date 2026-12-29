@@ -13,7 +13,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const body = z.object({
+const body = z.strictObject({
   address: z.string().refine(isPublicKey, "Invalid Stellar public key."),
   turnstileToken: z.string().max(2048).optional(),
 });
@@ -45,10 +45,11 @@ export async function POST(request: Request) {
     // call made after the holder signs the trustline.
     const store = kvStore(env.GUARD_KV);
     const sessionKey = `onboard-session:${address}`;
-    if ((await store.get(sessionKey)) === null) {
+    const ip = clientIp(request.headers);
+    if ((await store.get(sessionKey)) !== ip) {
       const verdict = await checkTurnstile(env, request, parsed.data.turnstileToken, "onboarding");
       if (verdict) return verdict;
-      await store.put(sessionKey, "1", 900);
+      await store.put(sessionKey, ip, 900);
     }
     if (!env.STELLAR_ISSUER_SECRET || !env.STELLAR_TREASURY_SECRET) {
       return fail("Onboarding is not configured on this deployment.", 503);

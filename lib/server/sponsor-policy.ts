@@ -6,7 +6,9 @@ export const SPONSORABLE_CALLS: Record<string, readonly string[]> = {
   [CONTRACTS.redemptionEscrow]: ["request_redemption", "cancel_expired_redemption"],
 };
 
-export const MAX_INNER_FEE_STROOPS = 5_000_000; // 0.5 XLM ceiling per sponsored transaction.
+export const MAX_SPONSOR_FEE_STROOPS = 5_000_000; // 0.5 XLM ceiling paid by the sponsor per fee-bump.
+export const FEE_BUMP_SURCHARGE_STROOPS = 10_000;
+export const MAX_INNER_FEE_STROOPS = MAX_SPONSOR_FEE_STROOPS - FEE_BUMP_SURCHARGE_STROOPS;
 export const MAX_XDR_LENGTH = 20_000;
 
 export interface PolicyResult {

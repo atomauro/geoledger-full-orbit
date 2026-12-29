@@ -4,13 +4,13 @@ import { z } from "zod";
 import { checkTurnstile, guardRequest } from "@/lib/server/guard";
 import { fail, guardOrigin, handleError, json, readJson } from "@/lib/server/http";
 import { inspectSponsorable, MAX_XDR_LENGTH, parseEnvelope } from "@/lib/server/sponsor-policy";
-import { kvStore } from "@/lib/server/rate-limit";
+import { clientIp, kvStore } from "@/lib/server/rate-limit";
 import { holderStatus, sponsorAndSubmit } from "@/lib/server/stellar";
 import { checkFunds, checkRecipient, sponsoredAction } from "@/lib/server/account-validation";
 
 export const dynamic = "force-dynamic";
 
-const body = z.object({
+const body = z.strictObject({
   signedXdr: z.string().min(1).max(MAX_XDR_LENGTH),
   turnstileToken: z.string().max(2048).optional(),
 });
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
     // Trustline setup is covered by the onboarding session; other calls need a fresh Turnstile token.
     const store = kvStore(guard.env.GUARD_KV);
-    const onboardingSession = policy.kind === "trustline" && (await store.get(`onboard-session:${policy.source}`)) !== null;
+    const onboardingSession = policy.kind === "trustline" && (await store.get(`onboard-session:${policy.source}`)) === clientIp(request.headers);
     if (!onboardingSession) {
       const verdict = await checkTurnstile(guard.env, request, parsed.data.turnstileToken, "sponsor");
       if (verdict) return verdict;

@@ -3,7 +3,9 @@ import {
   Account, Asset, Contract, FeeBumpTransaction, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal,
 } from "@stellar/stellar-sdk";
 import { CONTRACTS, GLG_ISSUER } from "@/lib/deployment";
-import { inspectSponsorable, MAX_INNER_FEE_STROOPS, MAX_XDR_LENGTH, parseEnvelope } from "@/lib/server/sponsor-policy";
+import {
+  inspectSponsorable, MAX_INNER_FEE_STROOPS, MAX_SPONSOR_FEE_STROOPS, FEE_BUMP_SURCHARGE_STROOPS, MAX_XDR_LENGTH, parseEnvelope,
+} from "@/lib/server/sponsor-policy";
 import { checkFunds, checkRecipient, sponsoredAction } from "@/lib/server/account-validation";
 
 const user = Keypair.random();
@@ -119,5 +121,12 @@ describe("account and signed transaction checks", () => {
     expect(() => checkFunds({ ...holder, authorized: false }, 1n)).toThrow();
     expect(() => checkRecipient(holder)).not.toThrow();
     expect(() => checkRecipient({ ...holder, authorized: false })).toThrowError(expect.objectContaining({ code: "INVALID_ADDRESS" }));
+  });
+});
+
+describe("sponsor fee cap", () => {
+  it("keeps the fee-bump total paid by the sponsor within 0.5 XLM", () => {
+    expect(MAX_INNER_FEE_STROOPS + FEE_BUMP_SURCHARGE_STROOPS).toBe(MAX_SPONSOR_FEE_STROOPS);
+    expect(MAX_SPONSOR_FEE_STROOPS).toBe(5_000_000);
   });
 });

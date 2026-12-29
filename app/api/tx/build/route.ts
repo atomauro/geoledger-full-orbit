@@ -15,20 +15,20 @@ const amount = z
   .refine((v) => v > 0n && v <= MAX_DEMO_AMOUNT_UG, "Amount must be between 0.000001 and 5 GLG.");
 
 const body = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("trustline"), source: z.string().refine(isPublicKey, "Enter a valid Stellar public address starting with G.") }),
-  z.object({
+  z.strictObject({ kind: z.literal("trustline"), source: z.string().refine(isPublicKey, "Enter a valid Stellar public address starting with G.") }),
+  z.strictObject({
     kind: z.literal("transfer"),
     source: z.string().refine(isPublicKey, "Enter a valid Stellar public address starting with G."),
     destination: z.string().refine(isPublicKey, "Enter a valid Stellar public address starting with G.").default(ACCOUNTS.demo_merchant),
     amountUg: amount,
   }),
-  z.object({
+  z.strictObject({
     kind: z.literal("redemption"),
     source: z.string().refine(isPublicKey, "Enter a valid Stellar public address starting with G."),
     amountUg: amount,
     settlement: z.enum(["physical", "usdc"]),
   }),
-  z.object({
+  z.strictObject({
     kind: z.literal("cancel"),
     source: z.string().refine(isPublicKey, "Enter a valid Stellar public address starting with G."),
     redemptionId: z.string().regex(/^\d{1,12}$/).transform((v) => BigInt(v)),
