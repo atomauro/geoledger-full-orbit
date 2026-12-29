@@ -1,0 +1,84 @@
+"use client";
+
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+
+interface TurnstileApi {
+  render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+  reset: (id: string) => void;
+  remove: (id: string) => void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+export interface TurnstileHandle {
+  reset: () => void;
+}
+
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+function loadScript(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (window.turnstile) return resolve();
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_SRC}"]`);
+    const script = existing ?? document.createElement("script");
+    script.addEventListener("load", () => resolve());
+    script.addEventListener("error", () => reject(new Error("Turnstile failed to load")));
+    if (!existing) {
+      script.src = SCRIPT_SRC;
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+  });
+}
+
+export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: (token: string | null) => void }>(
+  function Turnstile({ action, onToken }, ref) {
+    const container = useRef<HTMLDivElement>(null);
+    const widgetId = useRef<string | null>(null);
+    const callback = useRef(onToken);
+    callback.current = onToken;
+
+    useImperativeHandle(ref, () => ({
+      reset: () => {
+        if (widgetId.current && window.turnstile) window.turnstile.reset(widgetId.current);
+        callback.current(null);
+      },
+    }));
+
+    useEffect(() => {
+      if (!SITE_KEY || !container.current) return;
+      let cancelled = false;
+      loadScript()
+        .then(() => {
+          if (cancelled || !container.current || !window.turnstile) return;
+          widgetId.current = window.turnstile.render(container.current, {
+            sitekey: SITE_KEY,
+            action,
+            theme: "dark",
+            size: "flexible",
+            callback: (token: string) => callback.current(token),
+            "expired-callback": () => callback.current(null),
+            "error-callback": () => callback.current(null),
+          });
+        })
+        .catch(() => callback.current(null));
+      return () => {
+        cancelled = true;
+        if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
+      };
+    }, [action]);
+
+    if (!SITE_KEY) {
+      return <p className="text-xs text-muted">Bot protection is disabled for local development.</p>;
+    }
+    return <div ref={container} className="min-h-[65px]" />;
+  },
+);
+
+export const TURNSTILE_ENABLED = Boolean(SITE_KEY);

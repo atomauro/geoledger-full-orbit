@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #07070a;
+  --color-obsidian-2: #0d0d12;
+  --color-panel: #111118;
+  --color-panel-2: #17171f;
+  --color-line: #26242a;
+  --color-gold: #d4af5a;
+  --color-gold-bright: #f1d48a;
+  --color-gold-deep: #9a7830;
+  --color-ivory: #f4efe3;
+  --color-muted: #9c958a;
+  --color-emerald: #4cc38a;
+  --color-rose: #e5646e;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  background: var(--color-obsidian);
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(212, 175, 90, 0.12), transparent 60%),
+    radial-gradient(900px 500px at -10% 20%, rgba(212, 175, 90, 0.06), transparent 60%),
+    var(--color-obsidian);
+  color: var(--color-ivory);
+  min-height: 100vh;
+}
+
+.gold-text {
+  background: linear-gradient(120deg, #f6e2a8 0%, #d4af5a 45%, #a37f33 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.panel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.005)), var(--color-panel);
+  border: 1px solid rgba(212, 175, 90, 0.14);
+  border-radius: 1rem;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 50px -30px rgba(0, 0, 0, 0.9);
+}
+
+.hairline {
+  border-color: rgba(212, 175, 90, 0.14);
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(212, 175, 90, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 175, 90, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at top, black 20%, transparent 75%);
+}

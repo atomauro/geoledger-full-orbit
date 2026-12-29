@@ -1,0 +1,149 @@
+"use client";
+
+import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+
+export type WalletKind = "passkey" | "demo" | "kit";
+
+export interface ActiveWallet {
+  kind: WalletKind;
+  address: string;
+  label: string;
+}
+
+const STORAGE_KEY = "geoledger.demo.wallet";
+
+interface StoredDemo {
+  secret: string;
+  credentialId?: string;
+  kind: "passkey" | "demo";
+}
+
+function readStored(): StoredDemo | null {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as StoredDemo) : null;
+  } catch {
+    return null;
+  }
+}
+
+function toBase64Url(buffer: ArrayBuffer): string {
+  return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(value: string): Uint8Array {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+}
+
+export function restoreDemoWallet(): ActiveWallet | null {
+  const stored = readStored();
+  if (!stored) return null;
+  const kp = Keypair.fromSecret(stored.secret);
+  return { kind: stored.kind, address: kp.publicKey(), label: stored.kind === "passkey" ? "Passkey demo wallet" : "Instant demo wallet" };
+}
+
+/**
+ * Creates an ephemeral Testnet keypair held in sessionStorage. When the browser supports
+ * WebAuthn, a platform passkey is enrolled first and later required to approve signatures.
+ */
+export async function createDemoWallet(preferPasskey: boolean): Promise<ActiveWallet> {
+  let credentialId: string | undefined;
+  if (preferPasskey && typeof window !== "undefined" && window.PublicKeyCredential && navigator.credentials) {
+    try {
+      const credential = (await navigator.credentials.create({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          rp: { name: "GeoLedger Full Orbit" },
+          user: {
+            id: crypto.getRandomValues(new Uint8Array(16)),
+            name: `judge-${Date.now()}@geoledger.testnet`,
+            displayName: "GeoLedger Judge",
+          },
+          pubKeyCredParams: [
+            { type: "public-key", alg: -7 },
+            { type: "public-key", alg: -257 },
+          ],
+          authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
+          timeout: 60_000,
+        },
+      })) as PublicKeyCredential | null;
+      if (credential) credentialId = toBase64Url(credential.rawId);
+    } catch {
+      credentialId = undefined;
+    }
+  }
+  const existing = readStored();
+  const kp = existing ? Keypair.fromSecret(existing.secret) : Keypair.random();
+  const kind: "passkey" | "demo" = credentialId ? "passkey" : "demo";
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ secret: kp.secret(), credentialId, kind } satisfies StoredDemo));
+  return { kind, address: kp.publicKey(), label: kind === "passkey" ? "Passkey demo wallet" : "Instant demo wallet" };
+}
+
+export function clearDemoWallet() {
+  sessionStorage.removeItem(STORAGE_KEY);
+}
+
+async function confirmPasskey(credentialId: string) {
+  const assertion = await navigator.credentials.get({
+    publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: [{ type: "public-key", id: fromBase64Url(credentialId).buffer as ArrayBuffer }],
+      userVerification: "preferred",
+      timeout: 60_000,
+    },
+  });
+  if (!assertion) throw new Error("Passkey confirmation was cancelled.");
+}
+
+let kitReady: Promise<typeof import("@creit.tech/stellar-wallets-kit").StellarWalletsKit> | null = null;
+
+async function kit() {
+  if (!kitReady) {
+    kitReady = (async () => {
+      const [{ StellarWalletsKit, Networks: KitNetworks }, { FreighterModule }, { LobstrModule }, { xBullModule }, { AlbedoModule }] = await Promise.all([
+        import("@creit.tech/stellar-wallets-kit"),
+        import("@creit.tech/stellar-wallets-kit/modules/freighter"),
+        import("@creit.tech/stellar-wallets-kit/modules/lobstr"),
+        import("@creit.tech/stellar-wallets-kit/modules/xbull"),
+        import("@creit.tech/stellar-wallets-kit/modules/albedo"),
+      ]);
+      StellarWalletsKit.init({
+        network: KitNetworks.TESTNET,
+        modules: [new FreighterModule(), new LobstrModule(), new xBullModule(), new AlbedoModule()],
+      });
+      return StellarWalletsKit;
+    })();
+  }
+  return kitReady;
+}
+
+export async function connectKitWallet(): Promise<ActiveWallet> {
+  const k = await kit();
+  const { address } = await k.authModal();
+  return { kind: "kit", address, label: "Stellar wallet" };
+}
+
+export async function disconnectKitWallet() {
+  try {
+    const k = await kit();
+    await k.disconnect();
+  } catch {
+    // Nothing to disconnect.
+  }
+}
+
+/** Signs an unsigned Testnet envelope with the active wallet and returns the signed XDR. */
+export async function signWithWallet(wallet: ActiveWallet, unsignedXdr: string): Promise<string> {
+  if (wallet.kind === "kit") {
+    const k = await kit();
+    const { signedTxXdr } = await k.signTransaction(unsignedXdr, { networkPassphrase: Networks.TESTNET, address: wallet.address });
+    return signedTxXdr;
+  }
+  const stored = readStored();
+  if (!stored) throw new Error("Demo wallet not found. Create it again.");
+  if (stored.credentialId) await confirmPasskey(stored.credentialId);
+  const tx = TransactionBuilder.fromXDR(unsignedXdr, Networks.TESTNET);
+  tx.sign(Keypair.fromSecret(stored.secret));
+  return tx.toXDR();
+}

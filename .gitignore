@@ -24,3 +24,14 @@ env.testnet.json
 # OS / editor
 .DS_Store
 *.log
+
+# Cloudflare / Next.js
+.open-next/
+.wrangler/
+.dev.vars
+cloudflare-env.generated.d.ts
+next-env.d.ts
+*.tsbuildinfo
+
+worker/.dev.vars
+.wrangler/
