@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadCachedSnapshot, resetSnapshotCacheForTests, SNAPSHOT_FRESH_TTL_MS, type Snapshot } from "@/lib/server/snapshot";
+import {
+  loadCachedSnapshot,
+  resetSnapshotCacheForTests,
+  SNAPSHOT_FORCE_REFRESH_COOLDOWN_MS,
+  SNAPSHOT_FRESH_TTL_MS,
+  type Snapshot,
+} from "@/lib/server/snapshot";
 import {
   formatRelativeTime,
   MAX_CLIENT_CACHE_AGE_MS,
+  isValidSnapshot,
   readStoredSnapshot,
   SNAPSHOT_STORAGE_KEY,
   writeStoredSnapshot,
@@ -117,16 +124,63 @@ describe("loadCachedSnapshot (KV stale-while-revalidate)", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it("bypasses fresh cache when forceRefresh is true", async () => {
+  it("honors forceRefresh once the cached snapshot is older than the cooldown", async () => {
     const kv = makeKv();
     globalThis.__GEOLEDGER_ENV__ = { GUARD_KV: kv };
     let seq = 1001;
     const fetcher = vi.fn(async () => makeSnapshot(seq++));
 
     await loadCachedSnapshot({ fetcher });
+    kv.store.set(
+      "protocol:snapshot:v1",
+      JSON.stringify({ snapshot: makeSnapshot(1001), storedAt: Date.now() - SNAPSHOT_FORCE_REFRESH_COOLDOWN_MS - 1_000 }),
+    );
+    resetSnapshotCacheForTests();
     const forced = await loadCachedSnapshot({ forceRefresh: true, fetcher });
     expect(forced.ledger).toBe(1002);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("serves the cached snapshot when forceRefresh repeats within the cooldown", async () => {
+    const kv = makeKv();
+    globalThis.__GEOLEDGER_ENV__ = { GUARD_KV: kv };
+    let seq = 2001;
+    const fetcher = vi.fn(async () => makeSnapshot(seq++));
+
+    await loadCachedSnapshot({ fetcher });
+    for (let i = 0; i < 5; i++) {
+      const forced = await loadCachedSnapshot({ forceRefresh: true, fetcher });
+      expect(forced.ledger).toBe(2001);
+      expect(forced.meta?.status).toBe("live");
+    }
+
+    resetSnapshotCacheForTests();
+    const fromKv = await loadCachedSnapshot({ forceRefresh: true, fetcher });
+    expect(fromKv.ledger).toBe(2001);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("coalesces concurrent upstream loads into a single fetch", async () => {
+    const kv = makeKv();
+    globalThis.__GEOLEDGER_ENV__ = { GUARD_KV: kv };
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetcher = vi.fn(async () => {
+      await gate;
+      return makeSnapshot(3001);
+    });
+
+    const pending = [
+      loadCachedSnapshot({ forceRefresh: true, fetcher }),
+      loadCachedSnapshot({ forceRefresh: true, fetcher }),
+      loadCachedSnapshot({ fetcher }),
+    ];
+    release();
+    const results = await Promise.all(pending);
+    expect(results.map((r) => r.ledger)).toEqual([3001, 3001, 3001]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to stale KV snapshot with status cached when RPC fails", async () => {
@@ -191,5 +245,39 @@ describe("client snapshot-store helpers", () => {
     expect(formatRelativeTime(base - 125_000, base)).toBe("2m ago");
     expect(formatRelativeTime(base - 7_200_000, base)).toBe("2h ago");
     expect(formatRelativeTime(null, base)).toBe("—");
+  });
+});
+
+describe("client snapshot validation", () => {
+  function storageWith(raw: string) {
+    return { getItem: (k: string) => (k === SNAPSHOT_STORAGE_KEY ? raw : null) };
+  }
+
+  it("rejects structurally incomplete snapshots that would crash rendering", () => {
+    const partial = { reserves: { lockedPureUg: "1" }, priceGuard: {}, fees: {}, escrow: {}, vault: {}, contracts: {} };
+    expect(isValidSnapshot(partial)).toBe(false);
+    expect(readStoredSnapshot(storageWith(JSON.stringify({ snapshot: partial, savedAt: Date.now() })))).toBeNull();
+
+    const missingQuotes = { ...makeSnapshot(), priceGuard: { ...makeSnapshot().priceGuard, quotes: undefined } };
+    expect(isValidSnapshot(missingQuotes)).toBe(false);
+  });
+
+  it("rejects non-object payloads, invalid timestamps, and future-dated entries", () => {
+    for (const raw of ['null', '[]', '"text"', '42']) {
+      expect(readStoredSnapshot(storageWith(raw))).toBeNull();
+    }
+    expect(readStoredSnapshot(storageWith(JSON.stringify({ snapshot: makeSnapshot(), savedAt: "now" })))).toBeNull();
+    const now = 1_700_000_000_000;
+    expect(readStoredSnapshot(storageWith(JSON.stringify({ snapshot: makeSnapshot(), savedAt: now + 3_600_000 })), now)).toBeNull();
+  });
+
+  it("does not pollute Object.prototype from stored __proto__ keys", () => {
+    const raw = `{"savedAt":${Date.now()},"snapshot":${JSON.stringify(makeSnapshot())},"__proto__":{"polluted":true}}`;
+    expect(readStoredSnapshot(storageWith(raw))?.snapshot.ledger).toBe(987654);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it("accepts a complete snapshot", () => {
+    expect(isValidSnapshot(makeSnapshot())).toBe(true);
   });
 });

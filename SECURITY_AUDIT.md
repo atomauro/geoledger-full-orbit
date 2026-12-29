@@ -13,10 +13,10 @@ No third-party audit skills or scripts were installed or executed.
 | `cargo clippy --all-targets -- -D warnings` | Pass after fixes (see below). |
 | `cargo fmt --all --check` | Pass. |
 | `cargo test --workspace --locked` | Pass: 27 tests across the three contracts. |
-| `npm run lint` | Pass, 0 errors. |
-| `npm run typecheck` | Pass. |
-| `npm test` (Vitest) | Pass: 20 tests covering formatting, origin checks, rate limiting, Turnstile policy, and the sponsorship allowlist. |
-| `npm run build` | Pass. |
+| `pnpm run lint` | Pass, 0 errors (4 pre-existing hook warnings in `components/brand/GradientASCII.tsx`). |
+| `pnpm run typecheck` | Pass. |
+| `pnpm test` (Vitest) | Pass: 145 tests covering formatting, origin checks, rate limiting, Turnstile policy, the sponsorship allowlist, themes, and snapshot caching and validation. |
+| `pnpm run build` | Pass. |
 | Aikido scan | Not run: the Aikido connector is not signed in on this machine. Pending user sign-in. |
 
 ### Clippy fixes
@@ -103,3 +103,60 @@ Summary: 14 Pass, 4 N/A (SQL injection, prompt injection, webhooks, file uploads
 4. The sponsorship fee ceiling now includes the fee-bump surcharge, keeping the sponsor payment at or below 0.5 XLM.
 
 Residual notes: CSP keeps `'unsafe-inline'` for scripts because Next.js static export does not emit nonces. KV rate-limit counters are eventually consistent, which is acceptable for Testnet abuse throttling.
+
+## Re-verification: December 29, 2026 (pre-submission)
+
+Baseline reviewed: `69939c1`, including all changes since `af1a041` (Light/Dark themes, custody Explorer links, resilient snapshot loading, skeletons, and the header connection status popover).
+Method: manual review of the new code, pattern searches for dangerous sinks, secret scans of the working tree, `git ls-files`, and `git log -p --all`, live header checks on `https://orbit-geoledger.atomauro.com`, and live probes of `/api/protocol/snapshot?refresh=1`.
+
+### New code reviewed
+
+| Area | Finding | Result |
+| --- | --- | --- |
+| Theme init script (`app/layout.tsx`, `lib/theme.ts`) | The inline script is a constant string. Its only interpolated value is the compile-time constant storage key `geoledger-theme`; no request, URL, or user data reaches it. The stored value is only compared with `"dark"`, and the result is applied through `classList` and `style.colorScheme`. It uses `dangerouslySetInnerHTML` only for this static script. | Pass |
+| `/api/protocol/snapshot?refresh=1` | Before this re-verification, every `refresh=1` request skipped the 15s memory/KV cache and ran a full Testnet load (about 10 Soroban simulations plus Horizon reads) and a KV write. Three consecutive live requests each returned a new `fetchedAt`. The endpoint is public and had no throttle. | Fixed |
+| `localStorage` snapshot cache (`lib/client/snapshot-store.ts`) | Malformed JSON was already caught. The structural check was shallow, though: a valid JSON payload with missing nested arrays (`quotes`, `buckets`, `redemptions`) passed and could crash rendering. It now checks every field the UI dereferences, rejects non-object payloads, non-finite or future `savedAt` values, and entries older than 24h. API responses pass through the same check before they are rendered or stored. Stored data is public on-chain state only. `JSON.parse` does not pollute prototypes, and parsed objects are never merged into other objects. | Fixed (robustness) |
+| `components/connection-popover.tsx`, `components/protocol-provider.tsx`, `components/skeletons.tsx` | No `dangerouslySetInnerHTML`, `innerHTML`, or `eval`. Explorer links are built from constant contract IDs and open with `target="_blank" rel="noreferrer"`, which implies `noopener` in current browsers. Only public hostnames and public contract IDs are displayed. | Pass |
+
+### Hardening applied
+
+1. **Forced-refresh cooldown.** `?refresh=1` triggers a new Testnet load only when the cached snapshot is older than 8 seconds (`SNAPSHOT_FORCE_REFRESH_COOLDOWN_MS`). Otherwise it returns the cached snapshot. The cooldown is global, keyed on the snapshot timestamp in `GUARD_KV`, so it holds across client IPs. The "Refresh now" button still works and receives a snapshot at most 8 seconds old.
+2. **Request coalescing.** Concurrent cache misses and forced refreshes in the same isolate share one upstream load, which prevents stampedes when the cache expires.
+3. **Stricter client snapshot validation**, as described above.
+
+### Secret scan
+
+- Working tree (including untracked and ignored files, excluding `node_modules` and build output), tracked files, and full git history (11 commits): no Stellar secret seeds (`S[A-Z2-7]{55}`), private keys, Cloudflare API tokens, or Turnstile secrets.
+- `.env.local`, `.env.production.local`, and `worker/.dev.vars` are gitignored and absent from history. The local Testnet signing secrets in those files do not appear in any tracked file or in history. The only tracked env file is `.env.example`, which has empty values.
+- The built client bundle contains no Stellar secret seeds.
+
+### Live security headers (before redeploying this change)
+
+`/`, `/terminal`, `/docs`, `/api/protocol/snapshot`, `/api/health`, and `/.well-known/stellar.toml` all returned HTTP 200 with Content-Security-Policy, Strict-Transport-Security (`max-age=63072000; includeSubDomains; preload`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, Permissions-Policy, and Cross-Origin-Opener-Policy. API responses send no `Access-Control-Allow-Origin`. `Access-Control-Allow-Origin: *` appears only on `stellar.toml` (required by SEP-1) and on public static Pages assets.
+
+### 18-point status after re-verification
+
+| # | Risk | Result |
+| --- | --- | --- |
+| 1 | SQL injection | N/A (no SQL surface) |
+| 2 | Cross-site scripting | Pass |
+| 3 | Cross-site request forgery | Pass |
+| 4 | Server-side request forgery | Pass |
+| 5 | Misconfigured CORS | Pass |
+| 6 | Remote code execution | Pass |
+| 7 | Prompt injection | N/A |
+| 8 | Session hijacking | Pass |
+| 9 | Exposed API keys | Pass |
+| 10 | Unprotected endpoints | Fixed (`?refresh=1` cooldown and coalescing) |
+| 11 | Mass assignment | Pass |
+| 12 | Unverified webhooks | N/A |
+| 13 | Public storage buckets | Pass |
+| 14 | Input validation | Pass (client cache validation tightened) |
+| 15 | File upload validation | N/A |
+| 16 | Excessive sponsor permissions | Pass |
+| 17 | Privilege escalation | Pass |
+| 18 | Authentication bypass | Pass |
+
+Summary: 14 Pass (1 fixed in this re-verification), 4 N/A, 0 open vulnerabilities.
+
+Residual notes: the forced-refresh cooldown relies on the KV snapshot timestamp, and KV is eventually consistent across locations, so a short burst from several locations can still cause more than one upstream load per cooldown window. This bounds abuse to roughly the same rate as normal cache expiry. CSP still keeps `'unsafe-inline'` for Next.js scripts.

@@ -12,7 +12,7 @@ import {
 } from "@/lib/deployment";
 import { bytesToHex, toBigInt } from "@/lib/format";
 import { withTimeout } from "@/lib/errors";
-import { runtimeEnv } from "./env";
+import { runtimeEnv, type KVLike } from "./env";
 import { simulateRead } from "./simulate";
 
 type Rec = Record<string, unknown>;
@@ -24,6 +24,8 @@ const REDEMPTION_STATUS = ["Pending", "Fulfilled", "Cancelled"];
 
 const SNAPSHOT_KV_KEY = "protocol:snapshot:v1";
 export const SNAPSHOT_FRESH_TTL_MS = 15_000;
+/** Minimum age of the cached snapshot before `?refresh=1` triggers another upstream load. */
+export const SNAPSHOT_FORCE_REFRESH_COOLDOWN_MS = 8_000;
 const SNAPSHOT_STALE_TTL_SECS = 86_400;
 const HORIZON_TIMEOUT_MS = 8_000;
 const LEDGER_TIMEOUT_MS = 8_000;
@@ -126,6 +128,7 @@ let memoryCache: CachedRecord | null = null;
 /** Clears the in-isolate snapshot cache (used by tests). */
 export function resetSnapshotCacheForTests(): void {
   memoryCache = null;
+  inFlightLive = null;
 }
 
 function ratio(locked: bigint, circulating: bigint): string {
@@ -335,10 +338,47 @@ function withCachedMeta(snapshot: Snapshot, status: "live" | "cached", rpcHealth
   };
 }
 
+let inFlightLive: Promise<Snapshot> | null = null;
+
+/**
+ * Loads the protocol snapshot from Stellar Testnet and stores it in the L1 memory cache and GUARD_KV.
+ * Concurrent callers in the same isolate share one upstream load.
+ */
+function refreshLive(
+  fetcher: () => Promise<Snapshot>,
+  kv: KVLike | undefined,
+  staleCandidate: CachedRecord | null,
+  startedAt: number,
+): Promise<Snapshot> {
+  if (inFlightLive) return inFlightLive;
+  const task = (async () => {
+    try {
+      const live = await fetcher();
+      const record: CachedRecord = { snapshot: live, storedAt: Date.now() };
+      memoryCache = record;
+      if (kv) {
+        await kv.put(SNAPSHOT_KV_KEY, JSON.stringify(record), { expirationTtl: SNAPSHOT_STALE_TTL_SECS }).catch(() => {});
+      }
+      return live;
+    } catch (err) {
+      if (staleCandidate) {
+        return withCachedMeta(staleCandidate.snapshot, "cached", false, Math.max(1, Date.now() - startedAt));
+      }
+      throw err;
+    }
+  })().finally(() => {
+    if (inFlightLive === task) inFlightLive = null;
+  });
+  inFlightLive = task;
+  return task;
+}
+
 /**
  * Loads the protocol snapshot with L1 memory + GUARD_KV stale-while-revalidate caching.
  * Serves fresh KV/memory snapshots within 15s, and falls back to the last real on-chain
  * snapshot (marked status: "cached") if Stellar Testnet RPC temporarily fails.
+ * A forced refresh (`?refresh=1`) bypasses the fresh window only when the cached snapshot is
+ * older than the cooldown, so repeated forced refreshes cannot amplify load on Testnet RPC.
  */
 export async function loadCachedSnapshot(
   options: { forceRefresh?: boolean; fetcher?: () => Promise<Snapshot> } = {},
@@ -348,10 +388,11 @@ export async function loadCachedSnapshot(
   const now = startedAt;
   const env = await runtimeEnv();
   const kv = env.GUARD_KV;
+  const maxAgeMs = forceRefresh ? SNAPSHOT_FORCE_REFRESH_COOLDOWN_MS : SNAPSHOT_FRESH_TTL_MS;
 
   let staleCandidate: CachedRecord | null = memoryCache;
 
-  if (!forceRefresh && memoryCache && now - memoryCache.storedAt < SNAPSHOT_FRESH_TTL_MS) {
+  if (memoryCache && now - memoryCache.storedAt < maxAgeMs) {
     return withCachedMeta(memoryCache.snapshot, "live", true, Math.max(1, Date.now() - startedAt));
   }
 
@@ -360,7 +401,7 @@ export async function loadCachedSnapshot(
       const fromKv = parseCachedRecord(await kv.get(SNAPSHOT_KV_KEY));
       if (fromKv) {
         if (!staleCandidate || fromKv.storedAt > staleCandidate.storedAt) staleCandidate = fromKv;
-        if (!forceRefresh && now - fromKv.storedAt < SNAPSHOT_FRESH_TTL_MS) {
+        if (now - fromKv.storedAt < maxAgeMs) {
           memoryCache = fromKv;
           return withCachedMeta(fromKv.snapshot, "live", true, Math.max(1, Date.now() - startedAt));
         }
@@ -370,18 +411,5 @@ export async function loadCachedSnapshot(
     }
   }
 
-  try {
-    const live = await fetcher();
-    const record: CachedRecord = { snapshot: live, storedAt: Date.now() };
-    memoryCache = record;
-    if (kv) {
-      await kv.put(SNAPSHOT_KV_KEY, JSON.stringify(record), { expirationTtl: SNAPSHOT_STALE_TTL_SECS }).catch(() => {});
-    }
-    return live;
-  } catch (err) {
-    if (staleCandidate) {
-      return withCachedMeta(staleCandidate.snapshot, "cached", false, Math.max(1, Date.now() - startedAt));
-    }
-    throw err;
-  }
+  return refreshLive(fetcher, kv, staleCandidate, startedAt);
 }

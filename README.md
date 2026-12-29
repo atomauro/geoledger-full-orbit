@@ -2,8 +2,8 @@
 
 Institutional real-world asset protocol for physical gold on Stellar. **1 GLG = 1 gram of fine gold.** Circulating GLG supply is capped by physically locked, RFID-traced gold, checked against an external Proof-of-Reserves attestation and a multi-oracle XAU/USD price guard.
 
-**Live app:** https://geoledger-full-orbit.mauro-henaog.workers.dev
-**Custom domain:** https://orbit-geoledger.atomauro.com
+**Live app:** https://orbit-geoledger.atomauro.com
+**Worker origin:** https://geoledger-full-orbit.mauro-henaog.workers.dev
 **Network:** Stellar Testnet (Protocol 30)
 
 No login, no external SaaS keys, and no wallet extension are required to try it. Judges can open the [Gold Terminal](https://orbit-geoledger.atomauro.com/terminal), create a one-click demo wallet, and sign real Soroban transactions on Testnet.
@@ -116,7 +116,7 @@ Full deployment data, WASM hashes, and accounts are in [`contracts/deployments/t
 | demo user request redemption 5g open | [3c24cbae3c…](https://stellar.expert/explorer/testnet/tx/3c24cbae3ceec0ff16a112225d30b3cc4f6329d9b1437a259f893d30a1080ad5) |
 | issuer set home domain orbit geoledger | [99d8e2add4…](https://stellar.expert/explorer/testnet/tx/99d8e2add4dc43ed3aca1eb26923b4f96f46dab6e95f4bc32601fd4a6487421c) |
 
-Playground verification runs (December 29, 2026):
+Gold Terminal verification runs (December 29, 2026):
 
 | Flow | Transaction |
 | --- | --- |
@@ -186,8 +186,10 @@ See [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md). Summary: `require_auth` on privile
 ## Hackathon changelog
 
 - **2026-12-29:** Deployed Reserve Governor (multi-oracle price guard), GLG SAC Controller, and Redemption Escrow on Stellar Testnet (Protocol 30); executed oracle, PoR, mint, P2P, and redemption transactions.
-- **2026-12-29:** Built the public Next.js dashboard, Judge Playground with Passkey demo wallet and Stellar Wallets Kit, onboarding, sponsored P2P transfers, and redemption requests.
+- **2026-12-29:** Built the public Next.js dashboard, Gold Terminal with Passkey demo wallet and Stellar Wallets Kit, onboarding, sponsored P2P transfers, and redemption requests.
 - **2026-12-29:** Deployed on Cloudflare Workers with Turnstile, rate limiting, and security headers; set the GLG issuer home domain to `orbit-geoledger.atomauro.com`.
+- **2026-12-29:** Added Light (default) and Dark themes, RFID custody and traceability details with Explorer links, resilient snapshot loading (KV stale-while-revalidate cache, retries, skeletons), and a live connection status popover in the header.
+- **2026-12-29:** Re-ran the 18-point security audit and added a cooldown plus request coalescing for forced snapshot refreshes.
 
 ## License
 

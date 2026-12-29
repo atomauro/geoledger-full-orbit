@@ -5,6 +5,7 @@ import type { Snapshot } from "@/lib/snapshot-types";
 import {
   POLL_INTERVAL_MS,
   RETRY_BACKOFF_MS,
+  isValidSnapshot,
   readStoredSnapshot,
   writeStoredSnapshot,
   type ConnectionStatus,
@@ -68,7 +69,8 @@ export function ProtocolProvider({ children }: { children: React.ReactNode }) {
           const endpoint = force ? "/api/protocol/snapshot?refresh=1" : "/api/protocol/snapshot";
           const res = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
           if (!res.ok) throw new Error(`Snapshot request failed (${res.status})`);
-          const snapshot = (await res.json()) as Snapshot;
+          const snapshot: unknown = await res.json();
+          if (!isValidSnapshot(snapshot)) throw new Error("Snapshot response was malformed");
           const elapsed = Math.max(
             1,
             Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt),

@@ -2,28 +2,57 @@ import type { Snapshot } from "@/lib/snapshot-types";
 
 export const SNAPSHOT_STORAGE_KEY = "geoledger:protocol-snapshot:v1";
 export const MAX_CLIENT_CACHE_AGE_MS = 24 * 60 * 60 * 1000;
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 export const POLL_INTERVAL_MS = 30_000;
 export const RETRY_BACKOFF_MS = [1_000, 2_500, 5_000] as const;
 
 export type ConnectionStatus = "live" | "syncing" | "cached" | "degraded";
 
-interface StoredSnapshot {
+export interface StoredSnapshot {
   snapshot: Snapshot;
   savedAt: number;
 }
 
-function isValidSnapshot(value: unknown): value is Snapshot {
-  if (!value || typeof value !== "object") return false;
-  const s = value as Partial<Snapshot>;
-  return Boolean(
-    s.reserves &&
-      typeof s.reserves.lockedPureUg === "string" &&
-      s.priceGuard &&
-      s.fees &&
-      s.escrow &&
-      s.vault &&
-      s.contracts,
-  );
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+/**
+ * Structural check for a snapshot restored from browser storage or received from the API.
+ * Verifies every field the dashboard, docs, and terminal dereference, so a malformed or
+ * tampered payload is discarded instead of crashing the render.
+ */
+export function isValidSnapshot(value: unknown): value is Snapshot {
+  if (!isRecord(value)) return false;
+  const { reserves, priceGuard, fees, escrow, vault, contracts, wasmHashes, accounts, balances, transactions } = value;
+
+  if (!isRecord(reserves)) return false;
+  if (!isString(reserves.lockedPureUg) || !isString(reserves.circulatingUg) || !isString(reserves.externalAuditedPorUg)) return false;
+  if (typeof reserves.parcelCount !== "number") return false;
+
+  if (!isRecord(priceGuard) || !isString(priceGuard.state) || !isString(priceGuard.medianPriceE7)) return false;
+  if (!Array.isArray(priceGuard.quotes) || !priceGuard.quotes.every(isRecord)) return false;
+
+  if (!isRecord(fees) || !isString(fees.totalCollectedUg) || typeof fees.transferFeeBps !== "number") return false;
+  if (!Array.isArray(fees.buckets) || !fees.buckets.every(isRecord)) return false;
+
+  if (!isRecord(escrow) || !isString(escrow.escrowBalanceUg)) return false;
+  if (!Array.isArray(escrow.redemptions) || !escrow.redemptions.every(isRecord)) return false;
+
+  if (!isRecord(vault) || !isRecord(vault.traceability)) return false;
+
+  if (!isRecord(contracts) || !isRecord(wasmHashes) || !isRecord(accounts) || !isRecord(balances)) return false;
+  if (!Array.isArray(transactions) || !transactions.every(isRecord)) return false;
+  if (value.ledger !== null && typeof value.ledger !== "number") return false;
+  if (value.meta !== undefined) {
+    if (!isRecord(value.meta)) return false;
+    if (value.meta.ledger !== undefined && value.meta.ledger !== null && typeof value.meta.ledger !== "number") return false;
+  }
+  return true;
 }
 
 export function readStoredSnapshot(storage?: Pick<Storage, "getItem"> | null, now = Date.now()): StoredSnapshot | null {
@@ -32,9 +61,11 @@ export function readStoredSnapshot(storage?: Pick<Storage, "getItem"> | null, no
     if (!store) return null;
     const raw = store.getItem(SNAPSHOT_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSnapshot>;
-    if (!parsed || typeof parsed.savedAt !== "number" || !isValidSnapshot(parsed.snapshot)) return null;
-    if (now - parsed.savedAt > MAX_CLIENT_CACHE_AGE_MS) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || typeof parsed.savedAt !== "number" || !Number.isFinite(parsed.savedAt)) return null;
+    if (!isValidSnapshot(parsed.snapshot)) return null;
+    // Reject expired entries and timestamps set implausibly far in the future.
+    if (now - parsed.savedAt > MAX_CLIENT_CACHE_AGE_MS || parsed.savedAt - now > MAX_CLOCK_SKEW_MS) return null;
     return { snapshot: parsed.snapshot, savedAt: parsed.savedAt };
   } catch {
     return null;
