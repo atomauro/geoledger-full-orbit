@@ -679,7 +679,7 @@ export function Playground() {
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
                 {snapshot.fees.buckets.map((b) => (
                   <div key={b.key} className="rounded-lg border hairline p-2 text-center">
-                    <p className="whitespace-nowrap text-sm text-text-secondary">{b.label}</p>
+                    <p className="min-w-0 break-words text-[11px] font-medium uppercase tracking-wide text-text-secondary sm:text-xs">{b.label}</p>
                     <p className="font-display text-lg text-foreground">{b.shareBps / 100}%</p>
                     <p className="font-mono text-xs text-gold-bright">{formatGrams(b.amountUg)}</p>
                   </div>

@@ -42,7 +42,7 @@ function runGate(options: { search?: string; seen?: string | null; reduced?: boo
     },
     URLSearchParams,
   });
-  return classes.has("orbit-intro-skip");
+  return classes.has("orbit-intro-skipped");
 }
 
 describe("Full Orbit intro gating", () => {

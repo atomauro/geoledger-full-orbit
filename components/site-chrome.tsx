@@ -65,7 +65,7 @@ export function SiteHeader() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative rounded-full px-3.5 py-2 text-sm transition-colors ${
+                className={`relative whitespace-nowrap rounded-full px-3 py-2 text-sm transition-colors xl:px-3.5 ${
                   active ? "border border-gold/35 bg-gold/10 font-semibold text-foreground" : "border border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >

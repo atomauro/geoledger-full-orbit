@@ -1,5 +1,5 @@
 export const ORBIT_INTRO_SESSION_KEY = "geoledger-orbit-intro-seen";
-export const ORBIT_INTRO_SKIP_CLASS = "orbit-intro-skip";
+export const ORBIT_INTRO_SKIP_CLASS = "orbit-intro-skipped";
 export const ORBIT_INTRO_DURATION_MS = 2000;
 export const ORBIT_INTRO_EXIT_MS = 720;
 export const ORBIT_INTRO_MAX_WAIT_MS = 1600;

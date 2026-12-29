@@ -540,7 +540,7 @@ html.light section[data-sileo-viewport] [data-sileo-badge][data-state="error"] {
   --oi-muted: #a89c84;
 }
 
-html.orbit-intro-skip .orbit-intro {
+html.orbit-intro-skipped .orbit-intro {
   display: none;
 }
 
