@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ArchitectureDiagram, FeeSplitDiagram, ParcelLifecycleDiagram, RedemptionFlowDiagram, SigningFlowDiagram } from "@/components/diagrams";
 import { DocsLiveTelemetry } from "@/components/docs-live";
+import { DefiRiskShield } from "@/components/defi-risk-shield";
 import { IotCustodyBridge } from "@/components/iot-custody-dialog";
 import { StellarLogo } from "@/components/brand/StellarLogo";
 import { UsdcLogo } from "@/components/brand/UsdcLogo";
@@ -129,6 +130,8 @@ export default function DocsPage() {
       </section>
 
       <DocsLiveTelemetry />
+
+      <DefiRiskShield />
 
       <Panel icon={Workflow} eyebrow="Architecture" title="How the protocol fits together" description="Reserve governance, the regulated GLG asset, fee economics, redemption, and the sponsored signing path">
         <ArchitectureDiagram />

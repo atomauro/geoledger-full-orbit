@@ -22,7 +22,7 @@ const PARCEL_STATES = ["", "Scanned", "Assigned", "Locked in vault", "In redempt
 const SETTLEMENT = ["Physical delivery", "USDC settlement"];
 const REDEMPTION_STATUS = ["Pending", "Fulfilled", "Cancelled"];
 
-const SNAPSHOT_KV_KEY = "protocol:snapshot:v1";
+const SNAPSHOT_KV_KEY = "protocol:snapshot:v2";
 export const SNAPSHOT_FRESH_TTL_MS = 15_000;
 /** Minimum age of the cached snapshot before `?refresh=1` triggers another upstream load. */
 export const SNAPSHOT_FORCE_REFRESH_COOLDOWN_MS = 8_000;
@@ -114,8 +114,33 @@ export interface Snapshot {
       anchorTx: string;
     };
   };
+  health: ProtocolHealthView;
+  mintRateLimit: MintRateLimitView;
   balances: Record<string, string>;
   transactions: { step: string; hash: string; source: string }[];
+}
+
+/** Live `get_protocol_health()` view exposed to downstream DeFi integrators. */
+export interface ProtocolHealthView {
+  healthy: boolean;
+  canMint: boolean;
+  canRedeem: boolean;
+  breakerTripped: boolean;
+  porFresh: boolean;
+  lockedPureUg: string;
+  externalPorUg: string;
+  medianXauUsdE6: string;
+  timestamp: number;
+}
+
+/** Live `get_mint_rate_limit()` plus the controller emergency pause flag. */
+export interface MintRateLimitView {
+  maxDailyMintUg: string;
+  mintedInWindowUg: string;
+  remainingUg: string;
+  windowStartTs: number;
+  windowSeconds: number;
+  paused: boolean;
 }
 
 interface CachedRecord {
@@ -179,7 +204,7 @@ async function fetchLatestLedger(): Promise<number | null> {
 export async function loadSnapshot(): Promise<Snapshot> {
   const startedAt = Date.now();
   const parcelArg = nativeToScVal(Buffer.from(PILOT_PARCEL.rfidHash, "hex"), { type: "bytes" });
-  const [reserve, guard, quotes, supply, fees, schedule, stats, redemptions, parcel, root, balanceResult, ledger] = await Promise.all([
+  const [reserve, guard, quotes, supply, fees, schedule, stats, redemptions, parcel, root, balanceResult, ledger, health, rateLimit, paused] = await Promise.all([
     simulateRead<Rec>(CONTRACTS.reserveGovernor, "get_reserve_summary"),
     simulateRead<Rec>(CONTRACTS.reserveGovernor, "get_price_guard_status"),
     simulateRead<Rec[]>(CONTRACTS.reserveGovernor, "get_oracle_quotes"),
@@ -198,6 +223,9 @@ export async function loadSnapshot(): Promise<Snapshot> {
     ]),
     glgBalances(),
     fetchLatestLedger(),
+    simulateRead<Rec>(CONTRACTS.reserveGovernor, "get_protocol_health"),
+    simulateRead<Rec>(CONTRACTS.glgSacController, "get_mint_rate_limit"),
+    simulateRead<boolean>(CONTRACTS.glgSacController, "is_paused"),
   ]);
 
   const fetchedAt = new Date().toISOString();
@@ -235,7 +263,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
       enforceExternalPor: Boolean(reserve.enforce_external_por),
       lastExternalAuditAt: Number(reserve.last_external_audit_at),
       circulatingUg: circulating.toString(),
-      paused: Boolean(supply[4]),
+      paused: Boolean(paused),
       solvencyRatio: ratio(locked, circulating),
     },
     priceGuard: {
@@ -303,6 +331,25 @@ export async function loadSnapshot(): Promise<Snapshot> {
         merkleRoot: root ? bytesToHex(root) : null,
         anchorTx: TRACEABILITY.anchorTx,
       },
+    },
+    health: {
+      healthy: Boolean(health.healthy),
+      canMint: Boolean(health.can_mint),
+      canRedeem: Boolean(health.can_redeem),
+      breakerTripped: Boolean(health.breaker_tripped),
+      porFresh: Boolean(health.por_fresh),
+      lockedPureUg: toBigInt(health.locked_pure_ug).toString(),
+      externalPorUg: toBigInt(health.external_por_ug).toString(),
+      medianXauUsdE6: toBigInt(health.median_xau_usd_e6).toString(),
+      timestamp: Number(health.timestamp),
+    },
+    mintRateLimit: {
+      maxDailyMintUg: toBigInt(rateLimit.max_daily_mint_ug).toString(),
+      mintedInWindowUg: toBigInt(rateLimit.minted_in_window_ug).toString(),
+      remainingUg: (toBigInt(rateLimit.max_daily_mint_ug) - toBigInt(rateLimit.minted_in_window_ug)).toString(),
+      windowStartTs: Number(rateLimit.window_start_ts),
+      windowSeconds: Number(rateLimit.window_seconds),
+      paused: Boolean(paused),
     },
     balances: balanceResult.balances,
     transactions: TRANSACTIONS.map((t) => ({ step: t.step, hash: t.hash, source: t.source ?? "" })),

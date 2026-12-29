@@ -79,6 +79,25 @@ function makeSnapshot(ledger = 987654): Snapshot {
       state: "Locked in vault",
       traceability: { jurisdiction: "Antioquia", dateKey: 20261229, merkleRoot: null, anchorTx: "" },
     },
+    health: {
+      healthy: true,
+      canMint: true,
+      canRedeem: true,
+      breakerTripped: false,
+      porFresh: true,
+      lockedPureUg: "999999990",
+      externalPorUg: "1000000000",
+      medianXauUsdE6: "2650200000",
+      timestamp: 1798578561,
+    },
+    mintRateLimit: {
+      maxDailyMintUg: "1000000000",
+      mintedInWindowUg: "500000000",
+      remainingUg: "500000000",
+      windowStartTs: 1798578341,
+      windowSeconds: 86400,
+      paused: false,
+    },
     balances: { treasury: "100" },
     transactions: [],
   };
@@ -132,7 +151,7 @@ describe("loadCachedSnapshot (KV stale-while-revalidate)", () => {
 
     await loadCachedSnapshot({ fetcher });
     kv.store.set(
-      "protocol:snapshot:v1",
+      "protocol:snapshot:v2",
       JSON.stringify({ snapshot: makeSnapshot(1001), storedAt: Date.now() - SNAPSHOT_FORCE_REFRESH_COOLDOWN_MS - 1_000 }),
     );
     resetSnapshotCacheForTests();
@@ -187,7 +206,7 @@ describe("loadCachedSnapshot (KV stale-while-revalidate)", () => {
     const kv = makeKv();
     globalThis.__GEOLEDGER_ENV__ = { GUARD_KV: kv };
     const stale = makeSnapshot(999);
-    kv.store.set("protocol:snapshot:v1", JSON.stringify({ snapshot: stale, storedAt: Date.now() - SNAPSHOT_FRESH_TTL_MS - 5_000 }));
+    kv.store.set("protocol:snapshot:v2", JSON.stringify({ snapshot: stale, storedAt: Date.now() - SNAPSHOT_FRESH_TTL_MS - 5_000 }));
 
     const fetcher = vi.fn(async () => {
       throw new Error("Testnet RPC 503");
@@ -279,5 +298,28 @@ describe("client snapshot validation", () => {
 
   it("accepts a complete snapshot", () => {
     expect(isValidSnapshot(makeSnapshot())).toBe(true);
+  });
+});
+
+describe("DeFi health and mint rate-limit snapshot fields", () => {
+  it("accepts snapshots carrying health and mintRateLimit", () => {
+    const snap = makeSnapshot();
+    expect(isValidSnapshot(snap)).toBe(true);
+    expect(snap.health.healthy).toBe(true);
+    expect(snap.mintRateLimit.remainingUg).toBe("500000000");
+  });
+
+  it("rejects cached snapshots missing the health oracle view", () => {
+    const rest: Partial<Snapshot> = { ...makeSnapshot() };
+    delete rest.health;
+    expect(isValidSnapshot(rest)).toBe(false);
+  });
+
+  it("rejects malformed mint rate-limit values", () => {
+    const snap = makeSnapshot();
+    const broken = { ...snap, mintRateLimit: { ...snap.mintRateLimit, mintedInWindowUg: 500 } };
+    expect(isValidSnapshot(broken)).toBe(false);
+    const noPause = { ...snap, mintRateLimit: { ...snap.mintRateLimit, paused: "no" } };
+    expect(isValidSnapshot(noPause)).toBe(false);
   });
 });

@@ -1661,6 +1661,51 @@
                       "key": {
                         "vec": [
                           {
+                            "symbol": "MintRateLimit"
+                          }
+                        ]
+                      },
+                      "val": {
+                        "map": [
+                          {
+                            "key": {
+                              "symbol": "max_daily_mint_ug"
+                            },
+                            "val": {
+                              "i128": "1000000000"
+                            }
+                          },
+                          {
+                            "key": {
+                              "symbol": "minted_in_window_ug"
+                            },
+                            "val": {
+                              "i128": "500000000"
+                            }
+                          },
+                          {
+                            "key": {
+                              "symbol": "window_seconds"
+                            },
+                            "val": {
+                              "u64": "86400"
+                            }
+                          },
+                          {
+                            "key": {
+                              "symbol": "window_start_ts"
+                            },
+                            "val": {
+                              "u64": "1798000000"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "key": {
+                        "vec": [
+                          {
                             "symbol": "Paused"
                           }
                         ]

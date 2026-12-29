@@ -94,6 +94,8 @@ fn test_cross_contract_por_mint_delegated_card_jit_and_atomic_redemption() {
     assert!(ctrl_client.try_mint(&user, &900_000_000).is_err());
 
     // Mint exact bar amount minus bridge partition? Wait: mint 999.9 g after releasing bridge partition or mint 800 g now
+    // Raise the 1,000 g / 24h mint cap so this lifecycle can mint about 1,100 g.
+    ctrl_client.set_daily_mint_cap(&2_000_000_000);
     ctrl_client.mint(&user, &800_000_000); // 800 GLG -> 8_000_000_000 stroops
     assert_eq!(token.balance(&user), 8_000_000_000);
     assert_eq!(ctrl_client.get_supply_state().1, 800_000_000);

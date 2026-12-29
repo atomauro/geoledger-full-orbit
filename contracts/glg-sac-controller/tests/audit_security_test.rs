@@ -389,7 +389,9 @@ fn test_property_solvency_and_mixed_micro_macro_fee_conservation() {
     });
     let eco = setup_ecosystem(&env);
 
-    // Mint 10,000 g across cycles of escrow, burn, cancel, ramp and mixed tiny P2P fees
+    // Mint 10,000 g across cycles of escrow, burn, cancel, ramp and mixed tiny P2P fees.
+    // The default 1,000 g / 24h mint cap is raised so this conservation scenario can run.
+    eco.ctrl.set_daily_mint_cap(&10_000_000_000);
     eco.ctrl.mint(&eco.user, &10_000_000_000);
     let mut expected_circulating: i128 = 10_000_000_000;
     let mut expected_escrow: i128 = 0;

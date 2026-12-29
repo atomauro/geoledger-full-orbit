@@ -1,6 +1,6 @@
 import type { Snapshot } from "@/lib/snapshot-types";
 
-export const SNAPSHOT_STORAGE_KEY = "geoledger:protocol-snapshot:v1";
+export const SNAPSHOT_STORAGE_KEY = "geoledger:protocol-snapshot:v2";
 export const MAX_CLIENT_CACHE_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 export const POLL_INTERVAL_MS = 30_000;
@@ -47,6 +47,13 @@ export function isValidSnapshot(value: unknown): value is Snapshot {
 
   if (!isRecord(contracts) || !isRecord(wasmHashes) || !isRecord(accounts) || !isRecord(balances)) return false;
   if (!Array.isArray(transactions) || !transactions.every(isRecord)) return false;
+
+  const { health, mintRateLimit } = value;
+  if (!isRecord(health) || typeof health.healthy !== "boolean" || typeof health.canMint !== "boolean") return false;
+  if (typeof health.canRedeem !== "boolean" || typeof health.breakerTripped !== "boolean" || typeof health.porFresh !== "boolean") return false;
+  if (!isString(health.lockedPureUg) || !isString(health.externalPorUg) || !isString(health.medianXauUsdE6)) return false;
+  if (!isRecord(mintRateLimit) || typeof mintRateLimit.paused !== "boolean") return false;
+  if (!isString(mintRateLimit.maxDailyMintUg) || !isString(mintRateLimit.mintedInWindowUg) || !isString(mintRateLimit.remainingUg)) return false;
   if (value.ledger !== null && typeof value.ledger !== "number") return false;
   if (value.meta !== undefined) {
     if (!isRecord(value.meta)) return false;

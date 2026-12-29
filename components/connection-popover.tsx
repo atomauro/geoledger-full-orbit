@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Activity, CheckCircle2, Clock, Cpu, Database, ExternalLink, RefreshCw, Server, ShieldCheck } from "lucide-react";
+import { Activity, CheckCircle2, Clock, Cpu, Database, ExternalLink, Gauge, RefreshCw, Server, ShieldCheck } from "lucide-react";
 import { CONTRACTS, explorer } from "@/lib/deployment";
+import { formatGrams } from "@/lib/format";
 import { formatExactClock, formatRelativeTime, type ConnectionStatus } from "@/lib/client/snapshot-store";
 import { StellarLogo } from "@/components/brand/StellarLogo";
 import { useProtocolSnapshot } from "@/components/protocol-provider";
@@ -260,6 +261,36 @@ export function ConnectionStatusPopover() {
                 })}
               </div>
             </div>
+
+            {/* DeFi health and 24h mint cap */}
+            {data?.health && data?.mintRateLimit && (
+              <div>
+                <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  <Gauge className="h-3 w-3 text-gold" />
+                  DeFi health &amp; 24h mint cap
+                </p>
+                <div className="rounded-xl border border-border/80 bg-surface-subtle/80 px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 font-medium text-foreground">
+                      <span className={`h-2 w-2 rounded-full ${data.health.healthy && !data.mintRateLimit.paused ? "bg-success" : "bg-warning"}`} />
+                      Protocol health
+                    </span>
+                    <span className={`font-medium ${data.health.healthy && !data.mintRateLimit.paused ? "text-success" : "text-warning"}`}>
+                      {data.mintRateLimit.paused ? "Paused" : data.health.healthy ? "Healthy" : "Degraded"}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between gap-2 text-muted-foreground">
+                    <span>
+                      Minting {data.health.canMint && !data.mintRateLimit.paused ? "open" : "halted"} · Redemptions{" "}
+                      {data.health.canRedeem ? "open" : "halted"}
+                    </span>
+                    <span className="font-mono tabular-nums text-foreground">
+                      {formatGrams(data.mintRateLimit.mintedInWindowUg, 2)} / {formatGrams(data.mintRateLimit.maxDailyMintUg, 2)} g
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Verified On-Chain Contracts */}
             <div>

@@ -160,3 +160,37 @@ Method: manual review of the new code, pattern searches for dangerous sinks, sec
 Summary: 14 Pass (1 fixed in this re-verification), 4 N/A, 0 open vulnerabilities.
 
 Residual notes: the forced-refresh cooldown relies on the KV snapshot timestamp, and KV is eventually consistent across locations, so a short burst from several locations can still cause more than one upstream load per cooldown window. This bounds abuse to roughly the same rate as normal cache expiry. CSP still keeps `'unsafe-inline'` for Next.js scripts.
+
+## DeFi Composability & Downstream Risk Model
+
+Scope: what happens when AMMs, lending markets, collateral vaults, or other applications treat GLG as value, and a fault occurs in vault hardware, oracle feeds, or other upstream parts of the protocol. Reviewed against the upgraded contracts deployed on Stellar Testnet (Protocol 30): ReserveGovernor `CBTS4UHJ7Q7GVQE3TDBKJAP4S32XJ3NWSEPGGHNQMVYAPMFRQ5UNEACA`, GlgSacController `CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J`, RedemptionEscrow `CBYIYDMA4ZSYTAVSHS27PPZ4ESK42IR6UJHU5PDZCS7OTNOY6JUMVDZA`.
+
+### On-chain protections added
+
+| Protection | Contract | Behavior |
+| --- | --- | --- |
+| `get_protocol_health()` | ReserveGovernor | Read-only, never reverts. Returns `healthy`, `can_mint`, `can_redeem`, `breaker_tripped`, `por_fresh`, `locked_pure_ug`, `external_por_ug`, `median_xau_usd_e6`, and `timestamp`. `can_mint` mirrors `assert_mint_capacity`; `can_redeem` mirrors `assert_redemption_allowed`. Integrators can gate new exposure in one cross-contract call. |
+| 24h mint rate-limit | GlgSacController | `max_daily_mint_ug` defaults to 1,000 g per 86,400 s window. `mint()` rolls the window forward when it elapses and rejects any mint that would push `minted_in_window_ug` above the cap (`DailyMintCapExceeded`). Only the admin can change the cap (`set_daily_mint_cap`). `get_mint_rate_limit()` exposes the window. |
+| `emergency_pause(bool)` / `is_paused()` | GlgSacController | Admin-only. Blocks `mint()` and managed transfers (`transfer_p2p_with_fee`) and the other controller flows already guarded by the pause flag. It never touches the GLG SAC, so direct `SAC.transfer()` and DeFi liquidations stay live. |
+| Non-fee-on-transfer SAC | GLG SAC | Fees are charged only by `transfer_p2p_with_fee`. Direct SAC transfers move the exact amount, which keeps AMM and vault accounting correct. |
+
+### Threat vectors
+
+| # | Vector | Impact if unmitigated | Current on-chain protection | Production practice |
+| --- | --- | --- | --- | --- |
+| 1 | Compromised RFID reader, vault gateway, or upstream signer tries to mint unbacked GLG and dump it into DeFi pools | Unbacked supply drains pool liquidity | Minting requires the governor relayer, locked reserves in ReserveGovernor, a fresh external PoR within its cap, a healthy oracle median, and the 24h mint cap. Custodian, Vault Operator, Auditor, and Controller keys are separate. | Secure elements never hold mint authority; M-of-N multisig on admin and relayer; timelock on cap increases; monitoring of `get_mint_rate_limit()`. |
+| 2 | Issuer compliance flags (`AUTH_REQUIRED`, `AUTH_REVOCABLE`, `AUTH_CLAWBACK_ENABLED`) applied to a DeFi pool contract | Pool accounting breaks and innocent LPs are affected | Pools must be authorized explicitly under `AUTH_REQUIRED` before receiving GLG. Authorization changes require the compliance officer. | Written policy: freeze and clawback only for sanctioned individual accounts under legal order, never arbitrary pool disruption; multisig with timelock for compliance actions; optional wrapped GLG for permissionless venues if required by integrators. |
+| 3 | Oracle fault or paused redemptions during DeFi liquidations | Liquidators cannot redeem immediately, creating bad debt if redemption is assumed instant | The circuit breaker halts new minting and new redemption requests but does not freeze secondary GLG transfers. `get_protocol_health()` reports `breaker_tripped`, `can_mint`, and `can_redeem`. RedemptionEscrow refunds escrowed GLG permissionlessly after the 7-day timelock. | Integrators should read `get_protocol_health()` and pause new borrowing when `healthy` is false, keep repayments and liquidations open, and price collateral from market liquidity plus XAU/USD rather than assuming instant physical redemption. |
+| 4 | Physical loss, theft, legal dispute, or audit discrepancy reduces vault gold below circulating GLG | Physical de-peg | External PoR cap blocks new minting when locked gold exceeds the audited amount or the audit is stale; solvency is public in the reserve summary and health view. | Bankruptcy-remote custody structure, all-risk insurance on bars, multiple independent custodians, and a multisig-governed pro-rata resolution procedure. |
+
+Liveness summary: faults fail closed for issuance and new redemptions, while existing GLG keeps moving on the SAC. No downstream integration can be trapped by an upstream hardware or oracle failure.
+
+### Verification
+
+- Rust: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (38 passed), and `stellar contract build --locked` all pass. New tests cover healthy, tripped-breaker, and stale-PoR health views; minting within and above the daily cap; window reset after 86,401 s; emergency pause blocking mint and managed transfer while a direct SAC transfer succeeds; unpause restoring operation; and unauthorized callers failing `require_auth`.
+- Live Testnet: `get_protocol_health()` returned `healthy: true`, `can_mint: true`, `can_redeem: true`, `breaker_tripped: false`, `por_fresh: true`; `get_mint_rate_limit()` returned `500.00 / 1,000.00 g` minted in the window; `is_paused()` returned `false`.
+- Migration: the legacy GLG supply (480 GLG across holders and the old escrow) was clawed back by the previous controller before it handed SAC admin to the new controller, so supply accounting on the new controller matches the SAC. The same GLG issuer and SAC were kept, so Worker issuer and treasury secrets did not change.
+
+### 18-point status after the composability upgrade
+
+The upgrade adds read-only views, an admin-gated cap setter, and an admin-gated pause. It adds no new public write surface to the web application, no new secrets, and no new external inputs. The snapshot API reads the three new views through the same simulation path and cache, and the client validator now checks the `health` and `mintRateLimit` objects. All 18 points keep their previous status: 14 Pass, 4 N/A, 0 open vulnerabilities.

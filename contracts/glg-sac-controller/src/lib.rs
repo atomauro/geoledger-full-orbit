@@ -29,6 +29,8 @@ const TTL_EXTEND_TO_LEDGERS: u32 = 180 * 17_280; // ~180 days
 const TEMP_DAY_TTL_THRESHOLD_LEDGERS: u32 = 17_280; // ~24 hours renewal threshold
 const TEMP_DAY_TTL_LEDGERS: u32 = 2 * 17_280; // ~48 hours for daily buckets
 pub const MAX_BATCH_ACCOUNTS: u32 = 32;
+pub const DEFAULT_MAX_DAILY_MINT_UG: i128 = 1_000_000_000; // 1,000 g per 24h window
+pub const DEFAULT_MINT_WINDOW_SECS: u64 = 86_400;
 
 #[contractclient(name = "ReserveGovernorClient")]
 pub trait ReserveGovernorInterface {
@@ -59,6 +61,8 @@ pub enum Error {
     CardSettlerNotConfigured = 12,
     RampSettlerNotConfigured = 13,
     UnauthorizedEscrow = 14,
+    DailyMintCapExceeded = 15,
+    InvalidMintCap = 16,
 }
 
 #[contracttype]
@@ -70,6 +74,16 @@ pub struct FeePoolAccounting {
     pub producers_10_ug: i128,
     pub merchants_10_ug: i128,
     pub operations_50_ug: i128,
+}
+
+/// Fixed 24h window limiting how much GLG can be minted, bounding any single compromised upstream signer.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MintRateLimit {
+    pub max_daily_mint_ug: i128,
+    pub minted_in_window_ug: i128,
+    pub window_start_ts: u64,
+    pub window_seconds: u64,
 }
 
 #[contracttype]
@@ -100,6 +114,7 @@ pub enum DataKey {
     DailySpentUg(Address, u64),  // Temporary: daily card spend in ug
     RedemptionEscrowUg(Address), // Persistent: grams reserved for physical redemption
     RedemptionEscrowContract,
+    MintRateLimit,
 }
 
 #[contractevent]
@@ -245,6 +260,11 @@ pub struct RolesRotated {
     pub officer: Address,
 }
 
+#[contractevent]
+pub struct DailyMintCapUpdated {
+    pub max_daily_mint_ug: i128,
+}
+
 #[contract]
 pub struct GlgSacController;
 
@@ -378,6 +398,54 @@ impl GlgSacController {
         Self::extend_instance_ttl(&env);
         PausedChanged { paused }.publish(&env);
         Ok(())
+    }
+
+    /// Sets the maximum GLG (micrograms) mintable within each 24h window.
+    pub fn set_daily_mint_cap(env: Env, new_cap_ug: i128) -> Result<(), Error> {
+        if new_cap_ug <= 0 || new_cap_ug > MAX_ALLOCATION_CAP_UG {
+            return Err(Error::InvalidMintCap);
+        }
+        let admin = Self::require_admin(&env)?;
+        admin.require_auth();
+        let mut limit = Self::load_mint_rate_limit(&env);
+        limit.max_daily_mint_ug = new_cap_ug;
+        env.storage()
+            .instance()
+            .set(&DataKey::MintRateLimit, &limit);
+        Self::extend_instance_ttl(&env);
+        DailyMintCapUpdated {
+            max_daily_mint_ug: new_cap_ug,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Current mint window; an elapsed window is reported as reset without writing state.
+    pub fn get_mint_rate_limit(env: Env) -> MintRateLimit {
+        let mut limit = Self::load_mint_rate_limit(&env);
+        let now = env.ledger().timestamp();
+        if now >= limit.window_start_ts.saturating_add(limit.window_seconds) {
+            limit.minted_in_window_ug = 0;
+            limit.window_start_ts = now;
+        }
+        limit
+    }
+
+    /// Emergency stop for issuance and managed transfers. Direct SAC transfers stay live.
+    pub fn emergency_pause(env: Env, paused: bool) -> Result<(), Error> {
+        let admin = Self::require_admin(&env)?;
+        admin.require_auth();
+        env.storage().instance().set(&DataKey::Paused, &paused);
+        Self::extend_instance_ttl(&env);
+        PausedChanged { paused }.publish(&env);
+        Ok(())
+    }
+
+    pub fn is_paused(env: Env) -> bool {
+        env.storage()
+            .instance()
+            .get(&DataKey::Paused)
+            .unwrap_or(false)
     }
 
     pub fn set_daily_card_limit(env: Env, limit_ug: i128) -> Result<(), Error> {
@@ -516,6 +584,8 @@ impl GlgSacController {
                 return Err(Error::ExceedsAuthorizedAllocation);
             }
         }
+
+        Self::consume_mint_allowance(&env, amount_ug)?;
 
         let sac_addr = Self::require_sac_address(&env)?;
         env.storage()
@@ -1283,6 +1353,15 @@ impl GlgSacController {
         env.storage()
             .instance()
             .set(&DataKey::TotalEscrowedUg, &0i128);
+        env.storage().instance().set(
+            &DataKey::MintRateLimit,
+            &MintRateLimit {
+                max_daily_mint_ug: DEFAULT_MAX_DAILY_MINT_UG,
+                minted_in_window_ug: 0,
+                window_start_ts: env.ledger().timestamp(),
+                window_seconds: DEFAULT_MINT_WINDOW_SECS,
+            },
+        );
         env.storage()
             .instance()
             .set(&DataKey::RampFeeBps, &DEFAULT_RAMP_FEE_BPS);
@@ -1500,6 +1579,40 @@ impl GlgSacController {
             .instance()
             .get(&DataKey::TotalEscrowedUg)
             .unwrap_or(0)
+    }
+
+    fn load_mint_rate_limit(env: &Env) -> MintRateLimit {
+        env.storage()
+            .instance()
+            .get(&DataKey::MintRateLimit)
+            .unwrap_or(MintRateLimit {
+                max_daily_mint_ug: DEFAULT_MAX_DAILY_MINT_UG,
+                minted_in_window_ug: 0,
+                window_start_ts: env.ledger().timestamp(),
+                window_seconds: DEFAULT_MINT_WINDOW_SECS,
+            })
+    }
+
+    /// Rolls the window forward when it has elapsed, then accounts `amount_ug` against the cap.
+    fn consume_mint_allowance(env: &Env, amount_ug: i128) -> Result<(), Error> {
+        let mut limit = Self::load_mint_rate_limit(env);
+        let now = env.ledger().timestamp();
+        if now >= limit.window_start_ts.saturating_add(limit.window_seconds) {
+            limit.minted_in_window_ug = 0;
+            limit.window_start_ts = now;
+        }
+        let minted = limit
+            .minted_in_window_ug
+            .checked_add(amount_ug)
+            .ok_or(Error::Overflow)?;
+        if minted > limit.max_daily_mint_ug {
+            return Err(Error::DailyMintCapExceeded);
+        }
+        limit.minted_in_window_ug = minted;
+        env.storage()
+            .instance()
+            .set(&DataKey::MintRateLimit, &limit);
+        Ok(())
     }
 
     fn require_not_paused(env: &Env) -> Result<(), Error> {

@@ -130,6 +130,21 @@ pub struct PriceGuardStatus {
     pub breaker_tripped: bool,
 }
 
+/// Read-only health view for downstream DeFi integrators (AMMs, lending markets, vaults).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolHealth {
+    pub healthy: bool,
+    pub can_mint: bool,
+    pub can_redeem: bool,
+    pub breaker_tripped: bool,
+    pub por_fresh: bool,
+    pub locked_pure_ug: i128,
+    pub external_por_ug: i128,
+    pub median_xau_usd_e6: i128,
+    pub timestamp: u64,
+}
+
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
@@ -1026,6 +1041,52 @@ impl ReserveGovernor {
             .get(&DataKey::TraceRoot(jurisdiction, date_key))
     }
 
+    /// Single-call health oracle for integrators. Never reverts: degraded states are reported as flags.
+    /// `can_mint` mirrors `assert_mint_capacity` for any positive amount; `can_redeem` mirrors
+    /// `assert_redemption_allowed`. Secondary SAC transfers are never gated by this view.
+    pub fn get_protocol_health(env: Env) -> ProtocolHealth {
+        let paused = Self::is_paused(env.clone());
+        let guard = Self::compute_guard(&env).unwrap_or(PriceGuardStatus {
+            state: GuardState::InsufficientQuorum,
+            median_price_e7: 0,
+            registered_oracles: 0,
+            fresh_oracles: 0,
+            max_deviation_bps: 0,
+            observed_deviation_bps: 0,
+            oldest_fresh_observed_at: 0,
+            breaker_tripped: true,
+        });
+        let summary = Self::get_reserve_summary(env.clone());
+        let locked = summary.total_locked_pure_ug;
+        let now = env.ledger().timestamp();
+        let por_ok = Self::assert_external_por_cap(&env, locked).is_ok();
+        let por_fresh = if summary.enforce_external_por {
+            let max_stale: u64 = env
+                .storage()
+                .instance()
+                .get(&DataKey::MaxAuditStalenessSecs)
+                .unwrap_or(DEFAULT_AUDIT_STALENESS_SECS);
+            summary.last_external_audit_at != 0
+                && now.saturating_sub(summary.last_external_audit_at) <= max_stale
+        } else {
+            true
+        };
+        let reserves_ok = locked > 0 && por_ok;
+        let can_mint = !paused && !guard.breaker_tripped && reserves_ok;
+        let can_redeem = !paused && !guard.breaker_tripped;
+        ProtocolHealth {
+            healthy: can_mint,
+            can_mint,
+            can_redeem,
+            breaker_tripped: guard.breaker_tripped,
+            por_fresh,
+            locked_pure_ug: locked,
+            external_por_ug: summary.external_audited_por_ug,
+            median_xau_usd_e6: guard.median_price_e7 / 10,
+            timestamp: now,
+        }
+    }
+
     pub fn get_reserve_summary(env: Env) -> ReserveSummary {
         ReserveSummary {
             total_locked_pure_ug: env
@@ -1243,5 +1304,7 @@ mod audit_tests;
 #[cfg(test)]
 mod test;
 
+#[cfg(test)]
+mod health_tests;
 #[cfg(test)]
 mod oracle_tests;
