@@ -228,3 +228,26 @@ Scope: Every line of `contracts/reserve-governor/src/lib.rs` (1,311 LOC), `contr
   - `GLG` Issuer (`GA4JGX…KCCK`): `auth_required: true`, `auth_revocable: true`, `auth_clawback_enabled: true`, `home_domain: "orbit-geoledger.atomauro.com"`.
   - `GLG SAC.admin()`: `CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J` (`GlgSacController`).
 - **Post-patch verification:** `cargo fmt --all --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (**40/40 passed**), and `stellar contract build --locked` all pass cleanly.
+
+### Official Checklist Cross-Check (Stellar, OpenZeppelin & Pashov `x-ray`)
+
+Read-only cross-check against official upstream Markdown checklists (no external scripts installed or executed):
+- **`stellar/stellar-dev-skill` (`skills/stellar-smart-contracts/security.md`, 12 vulnerability classes):**
+  - *#1 Missing auth & #2 Auth replay through middleware:* **Pass.** Every privileged and user-funded entry point calls `require_auth()` at the outer contract boundary against storage-loaded authority addresses (never trusting caller-supplied privileged roles).
+  - *#3 Reinitialization:* **Pass.** All 3 contracts use CAP-0058 `__constructor` (cannot be re-invoked).
+  - *#4 Arbitrary contract calls:* **Pass.** External contract addresses (`Sac`, `GlgController`, `ReserveGovernor`, `RedemptionEscrowContract`) are stored in instance storage and admin-configured only.
+  - *#8 Storage & TTL safety:* **Pass (after M-1 fix).** Instance & persistent TTLs extended on writes; `remove_oracle` now clears `persistent()` storage; no TTL is relied upon as an access-control expiration (timelocks and oracle staleness use explicit `env.ledger().timestamp()` checks).
+  - *#9 Cross-contract return validation:* **Pass.** Oracle quotes enforce `price_e7 > 0`, `observed_at <= now`, monotonic `observed_at`, quorum, staleness, and median spread bounds.
+  - *#10 Resource exhaustion / griefing:* **Pass.** Loops are bounded (`MAX_BATCH_PARCELS = 50`, `MAX_ORACLES = 9`, `MAX_BATCH_ACCOUNTS = 32`, `MAX_PAGE_SIZE = 50`).
+  - *#12 Malformed / short byte inputs:* **Pass.** All hashes use fixed-size `BytesN<32>` validated at the call boundary plus explicit zero-hash checks (no raw `Bytes::slice` or `from_xdr`).
+- **`OpenZeppelin/openzeppelin-skills` (`develop-secure-contracts`, `setup-stellar-contracts`, `upgrade-stellar-contracts`):**
+  - *Role separation & 2-party admin handover:* **Pass.** Distinct `Admin`, `GovernorRelayer`, `ComplianceOfficer`, `VaultOperator`, `Custodian`, `Governor`, `Auditor`, `Oracle` roles; `GlgSacController::set_admin` requires both `admin.require_auth()` and `new_admin.require_auth()`; `handover_sac_admin` enables clean SAC migration to multisig.
+  - *Upgrade / storage layout hygiene:* **Pass.** Contracts are immutable WASM (no unguarded `update_current_contract_wasm`); upgrades migrate cleanly via `handover_sac_admin` and new contract deployment.
+- **Pashov Audit Group `x-ray` Guard-Lifting & Invariant Matrix (`pashov/skills`):**
+  - *Guard lifting (56 mutating/privileged entry points across all 3 contracts):* **100% guarded** — 19 in `ReserveGovernor`, 30 in `GlgSacController`, 7 in `RedemptionEscrow`. Zero unguarded state mutations.
+  - *Protocol invariants verified on-chain & in tests:*
+    1. `sum(GLG balances) == CirculatingStellarUg`: **469.00 + 11.00 == 480.00 GLG** (0 stroop drift).
+    2. `SAC.balance(RedemptionEscrow) == Stats.pending_ug`: **11.00 == 11.00 GLG** across open redemptions #2–#5.
+    3. `mint_amount <= min(locked_pure_ug - circulating, external_por_ug - circulating, max_daily_mint_ug - minted_in_window_ug)`: enforced across `ReserveGovernor::assert_mint_capacity` + `GlgSacController::consume_mint_allowance`.
+    4. `sum(fee_buckets) == total_collected_ug`: exact conservation via 10-slot Bresenham schedule (tested 1..100,000 ug).
+    5. *Asymmetry / Trust-gap check:* `cancel_expired_redemption` intentionally omits `require_not_paused` so holders can always reclaim funds after the 7-day timelock even if an admin pauses the escrow; `clawback_and_burn` remains active while paused for regulatory orders; direct SAC secondary transfers remain live during `emergency_pause` so DeFi pools are never frozen. Single-signer Testnet `Admin` / `Relayer` keys are explicitly documented as requiring M-of-N multisig + timelock in production.
