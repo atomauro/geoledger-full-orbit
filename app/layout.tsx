@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono"
 const SITE_NAME = "GeoLedger Full Orbit";
 const SITE_TITLE = "GeoLedger Full Orbit · Institutional Gold RWA on Stellar";
 const SITE_DESCRIPTION =
-  "Gold-backed GLG on Stellar Testnet (Protocol 30): on-chain Proof of Reserves, a multi-oracle XAU/USD price guard, a 5-way programmable fee split, and a timelocked redemption escrow.";
-const SITE_DESCRIPTION_SHORT = "Verified gold liquidity and on-chain Proof of Reserves on Stellar Protocol 30.";
+  "GeoLedger is an active on-chain protocol for gold RWA settlement, compliance, and DeFi risk on Stellar Testnet (Protocol 30), with enforced issuance limits and a timelocked redemption escrow.";
+const SITE_DESCRIPTION_SHORT = "Active on-chain settlement, compliance, and DeFi risk enforcement for gold-backed GLG on Stellar Protocol 30.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://orbit-geoledger.atomauro.com"),

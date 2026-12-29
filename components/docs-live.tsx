@@ -23,7 +23,7 @@ export function DocsLiveTelemetry() {
             Stellar Testnet · {status === "cached" ? "Cached Snapshot" : "Live RPC"}
             {snap?.ledger && <span className="font-mono">· Ledger #{snap.ledger.toLocaleString("en-US")}</span>}
           </p>
-          <h2 className="mt-1 text-lg font-bold text-foreground">Live Soroban Proof-of-Reserve &amp; GLG Supply</h2>
+          <h2 className="mt-1 text-lg font-bold text-foreground">Live Soroban Reserve &amp; GLG Supply Enforcement</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Read directly from ReserveGovernor, GlgSacController, and RedemptionEscrow on Protocol 30.
           </p>

@@ -38,6 +38,7 @@ import { GlgTokenLogo } from "./brand/GlgTokenLogo";
 import { UsdcLogo } from "./brand/UsdcLogo";
 import { RedemptionRow, RedemptionStatus, SettlementIcon } from "./redemptions";
 import { Badge, ExplorerLink, KeyValue, Panel, Pill, Stat } from "./ui";
+import { ProtocolRails } from "./protocol-positioning";
 
 function stepLabel(step: string): string {
   return step.replace(/^demo_user_/, "holder_").replace(/demo/gi, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -135,7 +136,7 @@ function Hero({ data }: { data: Snapshot | null }) {
       <div className="pointer-events-none relative z-10 grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.35fr_1fr] lg:items-center lg:p-10">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone="ok" dot>Live on-chain telemetry</Pill>
+            <Pill tone="ok" dot>Active on-chain RWA protocol</Pill>
             <Pill tone="gold"><StellarLogo className="h-[18px] w-[18px]" />{data?.network ?? "Stellar Testnet (Protocol 30)"}</Pill>
             {data?.ledger && <Pill tone="neutral">Ledger #{data.ledger.toLocaleString("en-US")}</Pill>}
           </div>
@@ -143,11 +144,10 @@ function Hero({ data }: { data: Snapshot | null }) {
             From the vault to the <span className="gold-text">digital gram</span>, settled on Stellar.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-relaxed text-text-soft sm:text-base">
-            <span className="mb-3 flex items-center gap-2 font-medium text-gold-bright"><GlgTokenLogo className="h-6 w-6" />GLG · 1 token = 1 gram of gold</span>GLG is a gram-denominated gold asset whose supply is capped by locked, RFID-traced bullion. Reserve governance,
-            a multi-oracle price guard, programmable fee splits, and a timelocked redemption escrow all run as Soroban
-            contracts you can inspect and transact with.
+            <span className="mb-3 flex items-center gap-2 font-medium text-gold-bright"><GlgTokenLogo className="h-6 w-6" />GLG · 1 token = 1 gram of gold</span>GeoLedger is an active on-chain protocol for gold settlement, compliance, and DeFi risk. Proof of Reserve is one
+            live input: Soroban contracts enforce how GLG is issued, transferred, and redeemed against locked, RFID-traced bullion.
           </p>
-          <div className="pointer-events-auto mt-7 flex flex-wrap gap-3">
+          <div className="pointer-events-auto mt-5 flex flex-wrap gap-3">
             <Link href="/terminal" className="gold-gradient-btn inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-opacity hover:opacity-90">
               Open the Gold Terminal
               <ArrowRight className="h-4 w-4" />
@@ -175,6 +175,7 @@ function Hero({ data }: { data: Snapshot | null }) {
           </ol>
         </div>
       </div>
+      <ProtocolRails />
     </section>
   );
 }
@@ -184,7 +185,7 @@ function ReserveStats({ data }: { data: Snapshot }) {
   return (
     <div className="geo-stagger grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
       <Stat label="Locked pure gold" value={formatGrams(r.lockedPureUg)} unit="g" hint={`${r.parcelCount} vaulted parcel · RFID traced`} icon={Lock} />
-      <Stat label="External PoR enforcement" value={formatGrams(r.externalAuditedPorUg, 0)} unit="g audited" hint={r.enforceExternalPor ? "Enforced on-chain" : "Not enforced"} icon={FileCheck2} tone="info" />
+      <Stat label="External PoR enforcement" value={formatGrams(r.externalAuditedPorUg, 0)} unit="g audited" hint={r.enforceExternalPor ? "Active on-chain mint ceiling" : "Mint ceiling currently disabled"} icon={FileCheck2} tone="info" />
       <Stat label="Circulating GLG" value={formatGrams(r.circulatingUg, 2)} unit={<span className="inline-flex items-center gap-1.5"><GlgTokenLogo className="h-5 w-5" />GLG</span>} hint={r.paused ? "Protocol paused" : "Net supply minted on Stellar"} icon={Coins} />
       <Stat label="Solvency ratio" value={r.solvencyRatio} hint="Locked pure gold ÷ circulating GLG" icon={ShieldCheck} tone="ok" />
     </div>

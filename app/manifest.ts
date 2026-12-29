@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "GeoLedger Full Orbit",
     short_name: "GeoLedger",
-    description: "Gold-backed GLG on Stellar Testnet (Protocol 30) with on-chain Proof of Reserves.",
+    description: "Active on-chain settlement, compliance, and DeFi risk enforcement for gold-backed GLG on Stellar Testnet (Protocol 30).",
     start_url: "/",
     display: "standalone",
     background_color: "#f8f4ea",

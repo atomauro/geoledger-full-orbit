@@ -26,10 +26,11 @@ import { STELLAR_TOML } from "@/lib/stellar-toml";
 import { ACCOUNTS, CONTRACTS, CUSTOM_DOMAIN, GLG_ISSUER, REPO_URL, TRANSACTIONS, WASM_HASHES, explorer } from "@/lib/deployment";
 import { shortId } from "@/lib/format";
 import { ExplorerLink, KeyValue, Panel, Pill } from "@/components/ui";
+import { ArchitectureComparison } from "@/components/protocol-positioning";
 
 export const metadata: Metadata = {
   title: "Protocol Docs",
-  description: "GeoLedger Full Orbit architecture, live Protocol 30 contracts, Proof-of-Reserve invariants, diagrams, and verification on Stellar Testnet.",
+  description: "GeoLedger Full Orbit architecture for active on-chain RWA settlement, compliance, redemption escrow, and DeFi risk enforcement on Stellar Testnet.",
 };
 
 const contracts = [
@@ -80,7 +81,7 @@ const highlights = TRANSACTIONS.filter((t) =>
 export default function DocsPage() {
   return (
     <div className="space-y-6 md:space-y-8">
-      <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle text-foreground">
@@ -100,23 +101,23 @@ export default function DocsPage() {
           </div>
         </div>
 
-        <div className="mt-7 flex flex-wrap items-center gap-2">
-          <Pill tone="gold" icon={Blocks}>Institutional Gold RWA</Pill>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <Pill tone="gold" icon={Blocks}>Active On-Chain RWA Protocol</Pill>
           <Pill tone="ok" icon={CheckCircle2}>Testnet End-to-End Verified</Pill>
           <Pill tone="neutral">Vault Traceability</Pill>
           <Pill tone="neutral">Protocol 30</Pill>
         </div>
 
         <h1 className="mt-4 max-w-4xl text-2xl font-bold tracking-tight sm:text-4xl">
-          Verified Gold Liquidity &amp; On-Chain Proof-of-Reserve on Stellar
+          Gold Settlement, Compliance &amp; Risk Enforcement on Stellar
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           GeoLedger digitizes RFID-traced physical gold held in custody into <strong className="font-semibold text-foreground"><GlgTokenLogo className="mr-1.5 h-4 w-4" />GLG (1 GLG = 1 g fine physical gold)</strong>{" "}
-          through native Soroban Proof-of-Reserve enforcement (<code className="font-mono text-xs">ReserveGovernor</code>), a regulated Stellar Asset
-          Contract (<code className="font-mono text-xs">GlgSacController</code>), and a timelocked redemption escrow (<code className="font-mono text-xs">RedemptionEscrow</code>).
+          through active reserve and issuance enforcement (<code className="font-mono text-xs">ReserveGovernor</code>), a regulated Stellar Asset
+          Contract (<code className="font-mono text-xs">GlgSacController</code>), and a timelocked redemption escrow (<code className="font-mono text-xs">RedemptionEscrow</code>), with a live risk oracle for DeFi.
         </p>
 
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Feature icon={Lock} title="Zero unbacked minting">
             Every GLG mint is checked against ReserveGovernor capacity: locked pure gold, capped by the external PoR attestation, must cover supply.
           </Feature>
@@ -128,6 +129,8 @@ export default function DocsPage() {
           </Feature>
         </div>
       </section>
+
+      <ArchitectureComparison />
 
       <DocsLiveTelemetry />
 
