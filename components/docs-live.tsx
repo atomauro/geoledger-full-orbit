@@ -119,7 +119,7 @@ function Tile({ label, value, hint, tone }: { label: string; value: React.ReactN
   return (
     <div className="rounded-xl border border-border/80 bg-background/40 p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`mt-1.5 text-2xl font-bold tabular-nums ${tone === "ok" ? "text-emerald-400" : "text-foreground"}`}>{value}</p>
+      <p className={`mt-1.5 text-2xl font-bold tabular-nums ${tone === "ok" ? "text-success" : "text-foreground"}`}>{value}</p>
       <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
     </div>
   );

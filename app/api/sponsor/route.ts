@@ -57,7 +57,7 @@ export async function POST(request: Request) {
 
     const result = await sponsorAndSubmit(envelope as Transaction, guard.env.STELLAR_SPONSOR_SECRET);
     if (result.status === "PENDING") {
-      return fail("Your transaction was submitted, but confirmation is still pending. Check Stellar Expert before submitting another transaction.", 504, {
+      return fail("Your transaction was submitted, but confirmation is still pending. Check Explorer before submitting another transaction.", 504, {
         code: "TRANSACTION_PENDING",
         hash: result.hash,
         status: result.status,

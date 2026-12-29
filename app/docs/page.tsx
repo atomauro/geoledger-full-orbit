@@ -83,7 +83,7 @@ export default function DocsPage() {
       <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-white/[0.04] text-foreground">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle text-foreground">
               <StellarLogo className="h-5 w-5" />
             </span>
             <div className="flex flex-col gap-1">
@@ -228,7 +228,7 @@ export default function DocsPage() {
 
       <StellarTomlInspector raw={STELLAR_TOML} />
 
-      <Panel eyebrow="Verification" title="Key Testnet transactions" description={<span className="inline-flex items-center gap-2"><StellarLogo className="h-4 w-4 text-foreground" />Verify each transaction on Stellar Expert.</span>}>
+      <Panel eyebrow="Verification" title="Key Testnet transactions" description={<span className="inline-flex items-center gap-2"><StellarLogo className="h-4 w-4 text-foreground" />Verify each transaction on Explorer.</span>}>
         <ul className="divide-y divide-border/60">
           {highlights.map((t) => (
             <li key={t.hash} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-3 text-sm">

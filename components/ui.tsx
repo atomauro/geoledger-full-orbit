@@ -6,19 +6,19 @@ import { StellarLogo } from "./brand/StellarLogo";
 export type Tone = "gold" | "ok" | "warn" | "danger" | "info" | "neutral";
 
 const toneChip: Record<Tone, string> = {
-  ok: "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
-  warn: "border-amber-500/25 bg-amber-500/10 text-amber-400",
-  danger: "border-red-500/25 bg-red-500/10 text-red-400",
-  info: "border-sky-500/25 bg-sky-500/10 text-sky-400",
+  ok: "border-emerald-500/25 bg-emerald-500/10 text-success",
+  warn: "border-amber-500/25 bg-amber-500/10 text-warning",
+  danger: "border-red-500/25 bg-red-500/10 text-danger",
+  info: "border-sky-500/25 bg-sky-500/10 text-info",
   gold: "border-gold/30 bg-gold/10 text-gold",
   neutral: "border-border bg-secondary text-muted-foreground",
 };
 
 const toneIconWrap: Record<Tone, string> = {
-  ok: "bg-emerald-500/10 text-emerald-400",
-  warn: "bg-amber-500/10 text-amber-400",
-  danger: "bg-red-500/10 text-red-400",
-  info: "bg-sky-500/10 text-sky-400",
+  ok: "bg-emerald-500/10 text-success",
+  warn: "bg-amber-500/10 text-warning",
+  danger: "bg-red-500/10 text-danger",
+  info: "bg-sky-500/10 text-info",
   gold: "bg-gold/10 text-gold",
   neutral: "bg-secondary text-muted-foreground",
 };
@@ -161,7 +161,7 @@ export function KeyValue({ label, children }: { label: ReactNode; children: Reac
   );
 }
 
-export const GOLD = "#d4af37";
+export const GOLD = "var(--chart-gold)";
 
 export const chartAxis = {
   tick: { fill: "var(--muted-foreground)", fontSize: 12 },

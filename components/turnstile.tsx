@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useTheme } from "./theme-provider";
 
 interface TurnstileApi {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
@@ -39,6 +40,7 @@ function loadScript(): Promise<void> {
 
 export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: (token: string | null) => void }>(
   function Turnstile({ action, onToken }, ref) {
+    const { theme } = useTheme();
     const container = useRef<HTMLDivElement>(null);
     const widgetId = useRef<string | null>(null);
     const callback = useRef(onToken);
@@ -61,7 +63,7 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
           widgetId.current = window.turnstile.render(container.current, {
             sitekey: SITE_KEY,
             action,
-            theme: "dark",
+            theme,
             size: "flexible",
             callback: (token: string) => callback.current(token),
             "expired-callback": () => callback.current(null),
@@ -75,9 +77,13 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
         });
       return () => {
         cancelled = true;
-        if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
+        if (widgetId.current && window.turnstile) {
+          window.turnstile.remove(widgetId.current);
+          widgetId.current = null;
+          callback.current(null);
+        }
       };
-    }, [action]);
+    }, [action, theme]);
 
     if (!SITE_KEY) {
       return <p className="text-sm text-muted">Bot protection is disabled for local development.</p>;
@@ -86,14 +92,14 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
       <div>
         <div ref={container} className="min-h-[65px]" />
         {notice && (
-          <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-300">
+          <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-warning-soft">
             <p>{notice}</p>
             {widgetId.current && (
               <button type="button" onClick={() => {
                 setNotice(null);
                 callback.current(null);
                 if (widgetId.current && window.turnstile) window.turnstile.reset(widgetId.current);
-              }} className="min-h-11 rounded-lg border border-border px-3 text-sm text-foreground hover:bg-white/5">
+              }} className="min-h-11 rounded-lg border border-border px-3 text-sm text-foreground hover:bg-surface-hover">
                 Retry security check
               </button>
             )}

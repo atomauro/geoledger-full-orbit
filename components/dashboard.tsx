@@ -6,11 +6,13 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   ArrowRight,
+  Check,
   Boxes,
   Coins,
   FileCheck2,
   Gauge,
   Landmark,
+  ExternalLink,
   Lock,
   MapPin,
   Receipt,
@@ -19,9 +21,10 @@ import {
   Split,
   Vault,
 } from "lucide-react";
-import { explorer } from "@/lib/deployment";
+import { CONTRACTS, explorer, PILOT_PARCEL, TRACEABILITY, TRANSACTIONS } from "@/lib/deployment";
 import { formatGrams, formatTimestamp, formatUsdE7, shortId } from "@/lib/format";
 import type { Snapshot } from "@/lib/snapshot-types";
+import { useTheme } from "./theme-provider";
 import { GradientASCII } from "./brand/GradientASCII";
 import "./brand/GradientASCII.css";
 import { FeeDonut, FEE_COLORS, OracleChart, SolvencyChart } from "./charts";
@@ -69,7 +72,7 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <Hero data={data} />
-      {error && <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</p>}
+      {error && <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-danger">{error}</p>}
       {loading && !data && <SkeletonGrid />}
       {data && (
         <>
@@ -94,13 +97,14 @@ export function Dashboard() {
 }
 
 function Hero({ data }: { data: Snapshot | null }) {
+  const { theme } = useTheme();
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-gold/25 bg-[#080603]">
+    <section className="relative overflow-hidden rounded-2xl border border-gold/25 bg-hero">
       <GradientASCII
         shape="horizon"
         autoMorph
         clickEffect="wave"
-        theme="dark"
+        theme={theme}
         scale={1.14}
         softness={0.56}
         flow={0.64}
@@ -113,7 +117,7 @@ function Hero({ data }: { data: Snapshot | null }) {
         mouseInteraction
         className="absolute inset-0 z-0 h-full w-full"
       />
-      <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#060402]/95 via-[#060402]/70 to-[#060402]/35" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-hero-overlay/95 via-hero-overlay/70 to-hero-overlay/35" />
       <div className="pointer-events-none relative z-10 grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.35fr_1fr] lg:items-center lg:p-10">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -121,10 +125,10 @@ function Hero({ data }: { data: Snapshot | null }) {
             <Pill tone="gold"><StellarLogo className="h-3.5 w-3.5" />{data?.network ?? "Stellar Testnet (Protocol 30)"}</Pill>
             {data?.ledger && <Pill tone="neutral">Ledger #{data.ledger.toLocaleString("en-US")}</Pill>}
           </div>
-          <h1 className="mt-4 max-w-2xl text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl">
+          <h1 className="mt-4 max-w-2xl text-3xl font-bold leading-[1.08] tracking-tight text-foreground sm:text-5xl">
             From the vault to the <span className="gold-text">digital gram</span>, settled on Stellar.
           </h1>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-text-soft sm:text-base">
             <span className="mb-3 flex items-center gap-2 font-medium text-gold-bright"><GlgTokenLogo className="h-5 w-5" />GLG · 1 token = 1 gram of gold</span>GLG is a gram-denominated gold asset whose supply is capped by locked, RFID-traced bullion. Reserve governance,
             a multi-oracle price guard, programmable fee splits, and a timelocked redemption escrow all run as Soroban
             contracts you can inspect and transact with.
@@ -134,15 +138,15 @@ function Hero({ data }: { data: Snapshot | null }) {
               Open the Gold Terminal
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link href="/docs" className="inline-flex h-10 items-center rounded-full border border-gold/35 bg-black/30 px-5 text-sm font-medium text-[#fff4cc] backdrop-blur-md transition-colors hover:bg-gold/10">
+            <Link href="/docs" className="inline-flex h-10 items-center rounded-full border border-gold/35 bg-input-surface/80 px-5 text-sm font-medium text-gold-bright backdrop-blur-md transition-colors hover:bg-gold/10">
               Protocol docs
             </Link>
           </div>
-          <p className="mt-4 text-sm text-white/80">Start in the Gold Terminal: connect a wallet, initialize your account with GLG, then sign a transfer or redemption in about a minute.</p>
+          <p className="mt-4 text-sm text-text-soft">Start in the Gold Terminal: connect a wallet, initialize your account with GLG, then sign a transfer or redemption in about a minute.</p>
         </div>
-        <div className="rounded-2xl border border-gold/25 bg-[#0b0804]/75 p-5 backdrop-blur-md">
+        <div className="rounded-2xl border border-gold/25 bg-hero-card p-5 backdrop-blur-md">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold">Try it in 10 seconds</p>
-          <ol className="mt-3 space-y-3 text-sm text-white/85">
+          <ol className="mt-3 space-y-3 text-sm text-text-soft">
             {[
               "Create an Instant Passkey Account or connect Freighter, LOBSTR, xBull, or Albedo.",
               "Get onboarded: Friendbot XLM, GLG trustline, issuer authorization, 10 GLG.",
@@ -195,10 +199,10 @@ function SolvencyPanel({ data, className }: { data: Snapshot; className?: string
     >
       <SolvencyChart lockedUg={r.lockedPureUg} circulatingUg={r.circulatingUg} auditedUg={r.externalAuditedPorUg} pendingEscrowUg={data.escrow.escrowBalanceUg} />
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
-        <Legend color="#d4af37" label="Locked pure gold" />
-        <Legend color="#8a7325" label="External PoR audit" />
-        <Legend color="#38bdf8" label="Circulating GLG" />
-        <Legend color="#a78bfa" label="GLG held in escrow" />
+        <Legend color="var(--chart-gold)" label="Locked pure gold" />
+        <Legend color="var(--chart-audit)" label="External PoR audit" />
+        <Legend color="var(--chart-blue)" label="Circulating GLG" />
+        <Legend color="var(--chart-violet)" label="GLG held in escrow" />
       </div>
     </Panel>
   );
@@ -278,32 +282,80 @@ function Metric({ label, value }: { label: string; value: string }) {
   );
 }
 
+const completedCustodySteps: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    Scanned: "governor_register_scan_pilot_parcel",
+    Assigned: "governor_confirm_assignment",
+    Locked: "governor_lock_pilot_parcel",
+  }).flatMap(([label, step]) => {
+    const tx = TRANSACTIONS.find((t) => t.step === step);
+    return tx ? [[label, tx.hash]] : [];
+  }),
+);
+
 function VaultCard({ data, className }: { data: Snapshot; className?: string }) {
   const v = data.vault;
   const fineness = (v.finenessPer10k / 10).toFixed(1);
   return (
     <Panel className={className} icon={Vault} eyebrow="Custody" title="Vault Custody & Traceability" action={<Badge tone="green">{v.state}</Badge>}>
-      <div className="relative overflow-hidden rounded-xl border border-gold/25">
+      <div className="relative overflow-hidden rounded-xl border border-gold/25 bg-surface-subtle">
         <Image src="/london-gold-vault-secure-storage-bars.jpg" alt="Gold bars secured in a vault" width={800} height={450} unoptimized className="h-36 w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#060402]/95 via-[#060402]/40 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gold/20 p-3">
           <div>
             <p className="text-2xl font-bold gold-text tabular-nums">{formatGrams(v.pureUg)} g</p>
-            <p className="text-sm text-white/85">Pure gold · gross {formatGrams(v.grossUg)} g at {fineness}‰</p>
+            <p className="text-sm text-text-secondary">Pure gold · gross {formatGrams(v.grossUg)} g at {fineness}‰</p>
           </div>
-          <span className="rounded-md border border-gold/40 bg-black/50 px-2 py-1 font-mono text-xs font-semibold text-gold backdrop-blur">
+          <span className="max-w-full rounded-md border border-gold/40 bg-card px-2 py-1 font-mono text-xs font-semibold text-gold">
             FINENESS {fineness}‰
           </span>
         </div>
       </div>
 
-      <ol className="mt-4 grid grid-cols-5 gap-1" aria-label="Parcel lifecycle">
-        {["Scanned", "Assigned", "Locked", "In redemption", "Delivered"].map((s) => {
-          const active = s === "Locked";
+      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+        Each vaulted bullion parcel carries a tamper-evident RFID tag. The SHA-256 hash of its tag, the assay evidence digest, and the daily Merkle traceability root are anchored on-chain, so anyone can verify reserve backing without exposing private custody details.
+      </p>
+
+      <ol className="mt-4 space-y-1.5" aria-label="Parcel lifecycle">
+        {["Scanned", "Assigned", "Locked", "In redemption", "Delivered"].map((s, i, steps) => {
+          const found = steps.indexOf(v.state === "Locked in vault" ? "Locked" : v.state);
+          const current = found >= 0 ? found : 2;
+          const active = i === current;
+          const completed = i <= current;
+          const tx = completed && v.rfidHash.replace(/^0x/, "") === PILOT_PARCEL.rfidHash ? completedCustodySteps[s] : undefined;
+          const content = (
+            <>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden="true" className={["flex h-5 w-5 shrink-0 items-center justify-center rounded-full", completed ? "bg-primary text-primary-foreground" : "border border-border bg-secondary"].join(" ")}>
+                  {completed ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                </span>
+                <span className={active ? "font-semibold text-gold" : completed ? "font-medium text-foreground" : "text-muted-foreground"}>{s}</span>
+              </span>
+              {tx ? (
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-gold">
+                  Explorer
+                  <ExternalLink aria-hidden="true" className="h-3 w-3" />
+                </span>
+              ) : !completed ? (
+                <span className="text-xs text-muted-foreground">Not reached</span>
+              ) : null}
+            </>
+          );
           return (
-            <li key={s} className="flex flex-col items-center gap-1.5 text-center">
-              <span className={`h-1.5 w-full rounded-full ${active ? "bg-gold" : s === "Scanned" || s === "Assigned" ? "bg-gold/40" : "bg-secondary"}`} />
-              <span className={`text-xs leading-tight ${active ? "font-semibold text-gold" : "text-muted-foreground"}`}>{s}</span>
+            <li key={s} aria-current={active ? "step" : undefined}>
+              {tx ? (
+                <a
+                  href={explorer.tx(tx)}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={s + ": view transaction on Explorer"}
+                  title={s + ": " + tx}
+                  className={["flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors hover:border-gold/50 hover:bg-gold/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold", active ? "border-gold/40 bg-gold/10" : "border-border/80 bg-background/40"].join(" ")}
+                >
+                  {content}
+                </a>
+              ) : (
+                <div className="flex min-h-9 items-center justify-between gap-3 rounded-lg border border-dashed border-border/80 px-3 py-2 text-sm">{content}</div>
+              )}
             </li>
           );
         })}
@@ -317,7 +369,10 @@ function VaultCard({ data, className }: { data: Snapshot; className?: string }) 
           <span className="font-mono text-xs" title={v.traceability.merkleRoot ?? ""}>{v.traceability.merkleRoot ? shortId(v.traceability.merkleRoot, 10, 8) : "—"}</span>
         </KeyValue>
         <KeyValue label="Daily root anchor">
-          <ExplorerLink href={explorer.tx(v.traceability.anchorTx)}>{shortId(v.traceability.anchorTx, 8, 6)}</ExplorerLink>
+          <ExplorerLink href={explorer.tx(TRACEABILITY.anchorTx)} branded>{shortId(TRACEABILITY.anchorTx, 8, 6)}</ExplorerLink>
+        </KeyValue>
+        <KeyValue label="Reserve governor">
+          <ExplorerLink href={explorer.contract(CONTRACTS.reserveGovernor)} branded>ReserveGovernor</ExplorerLink>
         </KeyValue>
       </dl>
     </Panel>
@@ -449,7 +504,7 @@ function ContractsCard({ data }: { data: Snapshot }) {
 function TransactionsCard({ data }: { data: Snapshot }) {
   const recent = [...data.transactions].reverse();
   return (
-    <Panel icon={Receipt} eyebrow="Verification" title="On-chain Transaction Log" action={<Pill tone="neutral" icon={Activity}>{recent.length} transactions</Pill>} description={<span className="inline-flex items-center gap-2"><StellarLogo className="h-4 w-4 text-foreground" />Select a transaction to verify it on Stellar Expert.</span>}>
+    <Panel icon={Receipt} eyebrow="Verification" title="On-chain Transaction Log" action={<Pill tone="neutral" icon={Activity}>{recent.length} transactions</Pill>} description={<span className="inline-flex items-center gap-2"><StellarLogo className="h-4 w-4 text-foreground" />Select a transaction to verify it on Explorer.</span>}>
       <ul className="scrollbar-thin max-h-[420px] space-y-1 overflow-y-auto pr-1">
         {recent.map((t) => (
           <li key={t.hash} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-secondary/60">

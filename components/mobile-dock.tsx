@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, FileText, LayoutDashboard, Terminal, X } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-provider";
 import { GithubIcon } from "@/components/brand/GithubIcon";
 import { REPO_URL } from "@/lib/deployment";
 import { StellarTomlInspector } from "@/components/toml-inspector";
@@ -35,13 +36,13 @@ function BottomSheet({ open, onClose, title, children }: { open: boolean; onClos
     <div className={`lg:hidden ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
       <div
         onClick={onClose}
-        className={`fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}
+        className={`fixed inset-0 z-[60] bg-scrim backdrop-blur-sm transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`fixed inset-x-0 bottom-0 z-[70] flex max-h-[92dvh] flex-col rounded-t-[1.75rem] border border-b-0 border-gold/20 bg-[#0d0d0d] shadow-[0_-24px_60px_-20px_rgba(0,0,0,0.8)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`fixed inset-x-0 bottom-0 z-[70] flex max-h-[92dvh] flex-col rounded-t-[1.75rem] border border-b-0 border-gold/20 bg-sheet shadow-[var(--sheet-shadow)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           open ? "translate-y-0" : "translate-y-full"
         }`}
       >
@@ -87,7 +88,7 @@ export function MobileDock() {
   return (
     <>
       <div className="geo-safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 lg:hidden">
-        <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-1.5 rounded-full border border-gold/20 bg-[#111]/95 p-1.5 shadow-[0_18px_44px_-10px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+        <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-1.5 rounded-full border border-gold/20 bg-dock p-1.5 shadow-[var(--dock-shadow)] backdrop-blur-xl">
           <nav aria-label="Primary mobile" className="flex flex-1 items-center gap-1">
             {dock.map((item) => {
               const active = pathname === item.href;
@@ -98,7 +99,7 @@ export function MobileDock() {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={`flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full transition-[background-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
-                    active ? "bg-gold text-black shadow-md shadow-gold/25" : "text-muted-foreground active:bg-muted"
+                    active ? "bg-primary text-primary-foreground shadow-md shadow-gold/25" : "text-muted-foreground active:bg-muted"
                   }`}
                 >
                   <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -136,6 +137,9 @@ export function MobileDock() {
               <FileText className="h-4 w-4 shrink-0 text-gold" />
               SEP-1 stellar.toml Inspector
             </button>
+          </li>
+          <li>
+            <ThemeToggle variant="menu" className={row} />
           </li>
           <li>
             <a href={REPO_URL} target="_blank" rel="noreferrer" className={row}>

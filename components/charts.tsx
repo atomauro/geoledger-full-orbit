@@ -36,9 +36,9 @@ export function SolvencyChart({
 }) {
   const data = [
     { name: "Locked pure gold", value: grams(lockedUg), fill: GOLD },
-    { name: "External PoR audit", value: grams(auditedUg), fill: "#8a7325" },
-    { name: "Circulating GLG", value: grams(circulatingUg), fill: "#38bdf8" },
-    { name: "GLG held in escrow", value: grams(pendingEscrowUg), fill: "#a78bfa" },
+    { name: "External PoR audit", value: grams(auditedUg), fill: "var(--chart-audit)" },
+    { name: "Circulating GLG", value: grams(circulatingUg), fill: "var(--chart-blue)" },
+    { name: "GLG held in escrow", value: grams(pendingEscrowUg), fill: "var(--chart-violet)" },
   ];
   return (
     <div className="h-[250px] w-full">
@@ -46,11 +46,11 @@ export function SolvencyChart({
         <BarChart data={data} margin={{ top: 12, right: 8, left: -8, bottom: 0 }} barSize={44}>
           <defs>
             <linearGradient id="solvGold" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#f5d77a" stopOpacity={0.95} />
+              <stop offset="0%" stopColor="var(--chart-gold-start)" stopOpacity={0.95} />
               <stop offset="100%" stopColor={GOLD} stopOpacity={0.55} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="name" {...chartAxis} interval={0} tick={{ ...chartAxis.tick, fontSize: 12 }} />
           <YAxis {...chartAxis} tickFormatter={(v: number) => v.toLocaleString("en-US")} />
           <Tooltip {...chartTooltipStyle} formatter={(v) => [fmtG(Number(v)), "Amount"]} />
@@ -95,7 +95,7 @@ export function OracleChart({
               <stop offset="95%" stopColor={GOLD} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="name" {...chartAxis} />
           <YAxis
             {...chartAxis}
@@ -111,11 +111,11 @@ export function OracleChart({
                 : [`$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2 })}`, "XAU/USD quote"]
             }
           />
-          <ReferenceLine y={median + band} stroke="#f87171" strokeDasharray="4 4" strokeOpacity={0.6} label={{ value: `+${maxDeviationBps} bps`, fill: "#f87171", fontSize: 12, position: "insideTopRight" }} />
-          <ReferenceLine y={median - band} stroke="#f87171" strokeDasharray="4 4" strokeOpacity={0.6} label={{ value: `−${maxDeviationBps} bps`, fill: "#f87171", fontSize: 12, position: "insideBottomRight" }} />
+          <ReferenceLine y={median + band} stroke="var(--chart-danger)" strokeDasharray="4 4" strokeOpacity={0.6} label={{ value: `+${maxDeviationBps} bps`, fill: "var(--chart-danger)", fontSize: 12, position: "insideTopRight" }} />
+          <ReferenceLine y={median - band} stroke="var(--chart-danger)" strokeDasharray="4 4" strokeOpacity={0.6} label={{ value: `−${maxDeviationBps} bps`, fill: "var(--chart-danger)", fontSize: 12, position: "insideBottomRight" }} />
           <Area type="monotone" dataKey="price" stroke={GOLD} strokeWidth={2} fill="url(#oracleFill)" />
-          <Line type="monotone" dataKey="median" stroke="#38bdf8" strokeWidth={1.5} strokeDasharray="5 4" dot={false} />
-          <Line type="monotone" dataKey="price" stroke="transparent" dot={{ r: 5, fill: GOLD, stroke: "#0a0a0a", strokeWidth: 2 }} activeDot={{ r: 6 }} />
+          <Line type="monotone" dataKey="median" stroke="var(--chart-blue)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} />
+          <Line type="monotone" dataKey="price" stroke="transparent" dot={{ r: 5, fill: GOLD, stroke: "var(--chart-point)", strokeWidth: 2 }} activeDot={{ r: 6 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -123,11 +123,11 @@ export function OracleChart({
 }
 
 export const FEE_COLORS: Record<string, string> = {
-  holders: "#f5d77a",
-  velocity: "#d4af37",
-  producers: "#b8923f",
-  merchants: "#8a7325",
-  operations: "#5f4d18",
+  holders: "var(--fee-holders)",
+  velocity: "var(--fee-velocity)",
+  producers: "var(--fee-producers)",
+  merchants: "var(--fee-merchants)",
+  operations: "var(--fee-operations)",
 };
 
 /** Donut of the 5-way fee split. */

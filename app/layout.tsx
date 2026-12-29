@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { MobileDock } from "@/components/mobile-dock";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Notifications } from "@/components/notifications";
+import { ThemeProvider } from "@/components/theme-provider";
+import { THEME_COLORS, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
@@ -61,18 +63,23 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0F0F0F",
+  themeColor: THEME_COLORS.light,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${geist.variable} ${geistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`light ${geist.variable} ${geistMono.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="font-sans antialiased">
-        <SiteHeader />
-        <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 lg:pb-16 md:px-6 md:pt-8">{children}</main>
-        <SiteFooter />
-        <MobileDock />
-        <Notifications />
+        <ThemeProvider>
+          <SiteHeader />
+          <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 lg:pb-16 md:px-6 md:pt-8">{children}</main>
+          <SiteFooter />
+          <MobileDock />
+          <Notifications />
+        </ThemeProvider>
       </body>
     </html>
   );

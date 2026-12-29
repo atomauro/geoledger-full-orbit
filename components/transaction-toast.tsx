@@ -12,7 +12,7 @@ export function transactionToast(title: string, description: string, hash: strin
         <p>{description}</p>
         <a href={explorer.tx(hash)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 font-medium text-gold-bright underline-offset-4 hover:underline">
           <StellarLogo className="h-4 w-4" />
-          View on Stellar Expert
+          View on Explorer
           <ExternalLink aria-hidden className="h-3.5 w-3.5" />
         </a>
       </div>

@@ -1,5 +1,6 @@
 @layer components {
   .gradient-ascii {
+    background: var(--hero-background);
     overflow: hidden;
     isolation: isolate;
     touch-action: pan-y;
@@ -12,5 +13,11 @@
     width: 100%;
     height: 100%;
     pointer-events: none;
+  }
+
+  /* Hide the server-rendered canvas until it matches the restored preference. */
+  html.light .gradient-ascii-canvas[data-theme="dark"],
+  html.dark .gradient-ascii-canvas[data-theme="light"] {
+    visibility: hidden;
   }
 }

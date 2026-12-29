@@ -48,7 +48,7 @@ export function StellarTomlInspector({ raw, compact = false }: { raw: string; co
               onClick={() => void copy()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-gold/50 hover:text-foreground"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Copied" : "Copy TOML"}
             </button>
             <a
@@ -118,7 +118,7 @@ export function StellarTomlInspector({ raw, compact = false }: { raw: string; co
           </div>
         </div>
 
-        <details className="mt-5 rounded-xl border border-border/80 bg-black/30">
+        <details className="mt-5 rounded-xl border border-border/80 bg-input-surface">
           <summary className="cursor-pointer px-4 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground">Show raw TOML</summary>
           <pre className="overflow-x-auto border-t border-border/60 px-4 py-3 font-mono text-xs leading-relaxed text-foreground/90">{raw}</pre>
         </details>

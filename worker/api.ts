@@ -54,9 +54,10 @@ const ASSET_CONTENT_TYPES: Record<string, string> = {
   map: "application/json",
 };
 
-/** Static asset storage may omit Content-Type; restore it from the extension so browsers never render HTML as text. */
+/** Restore missing or generic Content-Type values from the asset extension. */
 function withAssetContentType(response: Response, pathname: string): Response {
-  if (response.headers.get("content-type")) return response;
+  const contentType = response.headers.get("content-type");
+  if (contentType && contentType !== "application/octet-stream") return response;
   const last = pathname.split("/").pop() ?? "";
   const ext = last.includes(".") ? last.split(".").pop()!.toLowerCase() : "html";
   const type = ASSET_CONTENT_TYPES[ext] ?? (response.status === 404 ? "text/html; charset=utf-8" : undefined);

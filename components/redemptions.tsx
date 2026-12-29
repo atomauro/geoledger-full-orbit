@@ -19,10 +19,10 @@ export function SettlementIcon({ settlement, size = "md" }: { settlement: string
 export function RedemptionStatus({ status }: { status: string }) {
   const tone =
     status === "Pending" || status === "Open"
-      ? "border-amber-400/30 bg-amber-400/10 text-amber-300"
+      ? "border-amber-400/30 bg-amber-400/10 text-warning-soft"
       : status === "Fulfilled"
-        ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-        : "border-zinc-500/30 bg-zinc-500/10 text-zinc-300";
+        ? "border-emerald-400/30 bg-emerald-400/10 text-success-soft"
+        : "border-zinc-500/30 bg-zinc-500/10 text-text-secondary";
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${tone}`}>
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -44,7 +44,7 @@ export function RedemptionRow({ redemption: r }: { redemption: { id: number; amo
           <span className="text-base font-semibold leading-tight text-foreground tabular-nums">{formatGrams(r.amountUg, 3)} g</span>
           <span className="font-mono text-xs text-muted-foreground">#{r.id}</span>
         </div>
-        <p className={`mt-1 flex items-center gap-1.5 text-sm leading-snug ${r.settlement.toLowerCase().includes("usdc") ? "text-sky-300" : "text-gold-bright"}`}>
+        <p className={`mt-1 flex items-center gap-1.5 text-sm leading-snug ${r.settlement.toLowerCase().includes("usdc") ? "text-info-soft" : "text-gold-bright"}`}>
           {!r.settlement.toLowerCase().includes("usdc") && (
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" className="h-3.5 w-3.5 shrink-0">
               <path d="m8.5 4-2 6h11l-2-6h-7ZM4.5 13 2 20h9l-2-7h-4.5ZM15 13l-2 7h9l-2.5-7H15Z" />

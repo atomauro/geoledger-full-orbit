@@ -22,6 +22,7 @@ import { AppError, normalizeError } from "@/lib/errors";
 import { validateAmount, validateRecipient } from "@/lib/validation";
 import { WalletAddress } from "./wallet-address";
 import { Turnstile, TURNSTILE_ENABLED, type TurnstileHandle } from "./turnstile";
+import { useTheme } from "./theme-provider";
 import { GradientASCII } from "./brand/GradientASCII";
 import "./brand/GradientASCII.css";
 import { StellarLogo } from "./brand/StellarLogo";
@@ -53,6 +54,7 @@ interface TxResult {
 }
 
 export function Playground() {
+  const { theme } = useTheme();
   const [wallet, setWallet] = useState<ActiveWallet | null>(null);
   const [holder, setHolder] = useState<HolderStatus | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -332,12 +334,12 @@ export function Playground() {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl border border-gold/25 bg-[#080603] p-6 sm:p-8">
+      <section className="relative overflow-hidden rounded-2xl border border-gold/25 bg-hero p-6 sm:p-8">
         <GradientASCII
           shape="rise"
           autoMorph
           clickEffect="wave"
-          theme="dark"
+          theme={theme}
           scale={1.14}
           softness={0.56}
           flow={0.64}
@@ -350,15 +352,15 @@ export function Playground() {
           mouseInteraction
           className="absolute inset-0 z-0 h-full w-full"
         />
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#060402]/95 via-[#060402]/75 to-[#060402]/40" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-hero-overlay/95 via-hero-overlay/75 to-hero-overlay/40" />
         <div className="relative z-10">
           <div className="flex flex-wrap gap-2">
             <Badge><StellarLogo className="h-3.5 w-3.5" />Stellar Testnet (Protocol 30)</Badge>
             <Badge tone="green">Real user-signed transactions</Badge>
             <Badge tone="blue">Fee-bump sponsored</Badge>
           </div>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-5xl">Gold Terminal</h1>
-          <p className="mt-3 max-w-3xl text-white/85">
+          <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-5xl">Gold Terminal</h1>
+          <p className="mt-3 max-w-3xl text-text-soft">
             Connect a wallet, get onboarded with authorized GLG, then sign real Soroban transactions. Network fees are paid by a
             Testnet fee-bump sponsor, so you never need XLM beyond account activation.
           </p>
@@ -374,7 +376,7 @@ export function Playground() {
         ].map(([id, title, body, done], i) => (
           <li key={String(id)} className="min-w-0">
             <a href={`#${String(id)}`} className="flex h-full flex-col gap-2.5 rounded-2xl border border-border/80 bg-card/70 p-3.5 transition-colors hover:border-gold/40 sm:flex-row sm:gap-3 sm:p-4">
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "border border-emerald-400/30 bg-emerald-500/15 text-emerald-300" : "gold-gradient-btn text-black"}`}>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "border border-emerald-400/30 bg-emerald-500/15 text-success-soft" : "gold-gradient-btn text-black"}`}>
                 {done ? <Check aria-label="Completed" className="h-4 w-4" /> : i + 1}
               </span>
               <div className="min-w-0">
@@ -396,11 +398,11 @@ export function Playground() {
           <p className="mt-1 leading-relaxed text-foreground">{error}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {retry && (
-              <button type="button" disabled={busy !== null || retryAt > now} onClick={retry} className="min-h-11 rounded-lg border border-rose/40 bg-background/60 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" disabled={busy !== null || retryAt > now} onClick={retry} className="min-h-11 rounded-lg border border-rose/40 bg-background/60 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50">
                 {retryAt > now ? `Try again in ${Math.ceil((retryAt - now) / 1000)}s` : problem?.uncertain ? "Refresh account status" : "Try again"}
               </button>
             )}
-            {problem?.hash && <ExplorerLink href={explorer.tx(problem.hash)} branded>View on Stellar Expert</ExplorerLink>}
+            {problem?.hash && <ExplorerLink href={explorer.tx(problem.hash)} branded>View on Explorer</ExplorerLink>}
             <button type="button" onClick={() => { setError(null); setProblem(null); setRetry(null); }} className="min-h-11 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground">Dismiss</button>
           </div>
         </div>
@@ -427,7 +429,7 @@ export function Playground() {
                 <span className="h-px flex-1 bg-border" />
               </div>
               <button onClick={() => connect("kit")} disabled={busy !== null} className="flex w-full items-center gap-3.5 rounded-xl border border-gold/30 px-4 py-4 text-left font-semibold text-gold-bright transition hover:bg-gold/10 focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-60 sm:px-5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-white/[0.04] text-foreground">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle text-foreground">
                   {busy === "kit" ? <LoaderCircle aria-hidden className="h-5 w-5 animate-spin" /> : <StellarLogo className="h-5 w-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -438,7 +440,7 @@ export function Playground() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-xl border border-border bg-white/[0.02] p-3 sm:p-4">
+              <div className="rounded-xl border border-border bg-surface-subtle p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <Badge tone={wallet.kind === "kit" ? "neutral" : "gold"}>
@@ -446,7 +448,7 @@ export function Playground() {
                       {wallet.label}
                     </Badge>
                   </div>
-                  <button type="button" onClick={disconnect} disabled={busy !== null} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-50">Disconnect</button>
+                  <button type="button" onClick={disconnect} disabled={busy !== null} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-50">Disconnect</button>
                 </div>
                 <WalletAddress key={wallet.address} address={wallet.address} />
                 {holder ? (
@@ -462,7 +464,7 @@ export function Playground() {
                     <div className="flex min-w-0 flex-col items-center justify-center gap-2 px-1.5 py-3.5 text-center">
                       <dt className="text-xs font-medium text-muted-foreground">Trustline</dt>
                       <dd>
-                        <span className={`inline-flex items-center justify-center whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold ${holder.hasTrustline && holder.authorized ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300" : "border-amber-400/30 bg-amber-400/10 text-amber-300"}`}>
+                        <span className={`inline-flex items-center justify-center whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold ${holder.hasTrustline && holder.authorized ? "border-emerald-400/30 bg-emerald-500/10 text-success-soft" : "border-amber-400/30 bg-amber-400/10 text-warning-soft"}`}>
                           {holder.hasTrustline && holder.authorized ? "Authorized" : "Pending"}
                         </span>
                       </dd>
@@ -495,13 +497,13 @@ export function Playground() {
                   key={step.title}
                   aria-current={active ? "step" : undefined}
                   className={`flex items-center gap-3.5 rounded-xl border px-3.5 py-4 transition-colors sm:px-4 ${
-                    active ? "border-gold/45 bg-gold/[0.08]" : step.done ? "border-emerald-500/20 bg-emerald-500/[0.04]" : "border-border/80 bg-white/[0.02]"
+                    active ? "border-gold/45 bg-gold/[0.08]" : step.done ? "border-emerald-500/20 bg-emerald-500/[0.04]" : "border-border/80 bg-surface-subtle"
                   }`}
                 >
                   <span aria-hidden="true" className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold ${
-                    step.done ? "border border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+                    step.done ? "border border-emerald-400/30 bg-emerald-500/15 text-success-soft"
                     : active ? "gold-gradient-btn"
-                    : "border border-white/20 bg-white/[0.03] text-muted-foreground"
+                    : "border border-subtle-line bg-surface-subtle text-muted-foreground"
                   }`}>
                     {step.done ? <Check className="h-4 w-4" strokeWidth={2.5} />
                       : active && busy === "onboard" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : i + 1}
@@ -531,7 +533,7 @@ export function Playground() {
           </div>
           {ready ? (
             <div className="mt-4 space-y-3">
-              <p role="status" className="flex items-center gap-2 text-sm font-medium text-emerald-300">
+              <p role="status" className="flex items-center gap-2 text-sm font-medium text-success-soft">
                 <Check aria-hidden className="h-4 w-4 shrink-0" />
                 Your account is ready. You can now send or redeem GLG.
               </p>
@@ -562,7 +564,7 @@ export function Playground() {
             <ul className="mt-4 space-y-3 border-t border-border pt-4" aria-label="Account setup activity">
               {steps.map((s, i) => (
                 <li key={`${s.step}-${i}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">
-                  <span className="flex min-w-0 items-start gap-2 text-muted-foreground"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />{s.detail}</span>
+                  <span className="flex min-w-0 items-start gap-2 text-muted-foreground"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success-soft" />{s.detail}</span>
                   {s.hash && <ExplorerLink href={explorer.tx(s.hash)}>{shortId(s.hash, 6, 6)}</ExplorerLink>}
                 </li>
               ))}
@@ -580,12 +582,12 @@ export function Playground() {
           </p>
           <label className="mt-4 block text-xs uppercase tracking-wider text-muted" htmlFor="transfer-amount">Amount to receive (GLG, max 5)</label>
           <div className="relative mt-1.5">
-          <input id="transfer-amount" aria-invalid={Boolean(transferError)} aria-describedby="transfer-amount-error" inputMode="decimal" value={transferAmount} onChange={(e) => setTransferAmount(e.target.value)} className="w-full rounded-xl border hairline bg-black/30 py-3 pl-4 pr-24 font-mono text-base text-ivory outline-none focus:border-gold/60" />
+          <input id="transfer-amount" aria-invalid={Boolean(transferError)} aria-describedby="transfer-amount-error" inputMode="decimal" value={transferAmount} onChange={(e) => setTransferAmount(e.target.value)} className="w-full rounded-xl border hairline bg-input-surface py-3 pl-4 pr-24 font-mono text-base text-foreground outline-none focus:border-gold/60" />
           <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-1.5 text-sm font-semibold text-gold-bright"><GlgTokenLogo className="h-5 w-5" />GLG</span>
           </div>
           {transferError && <p id="transfer-amount-error" className="mt-2 text-sm text-rose">{transferError}</p>}
           <label className="mt-3 block text-xs uppercase tracking-wider text-muted" htmlFor="destination">Recipient (authorized GLG holder)</label>
-          <input id="destination" autoComplete="off" aria-invalid={Boolean(recipientError)} aria-describedby="destination-help" value={destination} onChange={(e) => setDestination(e.target.value)} spellCheck={false} className="mt-1.5 w-full rounded-xl border hairline bg-black/30 px-4 py-3 font-mono text-sm text-ivory outline-none focus:border-gold/60" />
+          <input id="destination" autoComplete="off" aria-invalid={Boolean(recipientError)} aria-describedby="destination-help" value={destination} onChange={(e) => setDestination(e.target.value)} spellCheck={false} className="mt-1.5 w-full rounded-xl border hairline bg-input-surface px-4 py-3 font-mono text-sm text-foreground outline-none focus:border-gold/60" />
           <p id="destination-help" className={recipientError ? "mt-2 text-sm text-rose" : "mt-2 text-sm text-muted"}>
             {recipientError ?? "Defaults to the merchant settlement account. Transfers include a small fee paid in GLG, unless the transfer is fee-exempt."}
           </p>
@@ -603,7 +605,7 @@ export function Playground() {
           </p>
           <label className="mt-4 block text-xs uppercase tracking-wider text-muted" htmlFor="redeem-amount">Amount to redeem (GLG, max 5)</label>
           <div className="relative mt-1.5">
-          <input id="redeem-amount" aria-invalid={Boolean(redeemError)} aria-describedby="redeem-amount-error" inputMode="decimal" value={redeemAmount} onChange={(e) => setRedeemAmount(e.target.value)} className="w-full rounded-xl border hairline bg-black/30 py-3 pl-4 pr-24 font-mono text-base text-ivory outline-none focus:border-gold/60" />
+          <input id="redeem-amount" aria-invalid={Boolean(redeemError)} aria-describedby="redeem-amount-error" inputMode="decimal" value={redeemAmount} onChange={(e) => setRedeemAmount(e.target.value)} className="w-full rounded-xl border hairline bg-input-surface py-3 pl-4 pr-24 font-mono text-base text-foreground outline-none focus:border-gold/60" />
           <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-1.5 text-sm font-semibold text-gold-bright"><GlgTokenLogo className="h-5 w-5" />GLG</span>
           </div>
           {redeemError && <p id="redeem-amount-error" className="mt-2 text-sm text-rose">{redeemError}</p>}
@@ -611,7 +613,7 @@ export function Playground() {
             <legend className="text-xs uppercase tracking-wider text-muted">Settlement</legend>
             <div className="mt-1.5 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
               {(["physical", "usdc"] as const).map((mode) => (
-                <button key={mode} type="button" onClick={() => setSettlement(mode)} aria-pressed={settlement === mode} className={`flex min-h-16 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition focus-visible:ring-2 focus-visible:ring-gold ${settlement === mode ? "border-gold/60 bg-gold/15 text-gold-bright" : "border-border text-muted hover:border-white/25 hover:text-ivory"}`}>
+                <button key={mode} type="button" onClick={() => setSettlement(mode)} aria-pressed={settlement === mode} className={`flex min-h-16 items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition focus-visible:ring-2 focus-visible:ring-gold ${settlement === mode ? "border-gold/60 bg-gold/15 text-gold-bright" : "border-border text-muted hover:border-subtle-line hover:text-foreground"}`}>
                   <SettlementIcon settlement={mode === "physical" ? "Physical delivery" : "USDC settlement"} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold leading-snug">{mode === "physical" ? "Physical delivery" : "USDC settlement"}</span>
@@ -637,13 +639,13 @@ export function Playground() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel eyebrow="Your activity" title="Submitted Transactions">
           {results.length === 0 ? (
-            <p className="text-sm text-muted"><StellarLogo className="mr-2 inline-block h-4 w-4 align-[-0.15em]" />Your confirmed Testnet transactions will appear here with Stellar Expert links.</p>
+            <p className="text-sm text-muted"><StellarLogo className="mr-2 inline-block h-4 w-4 align-[-0.15em]" />Your confirmed Testnet transactions will appear here with Explorer links.</p>
           ) : (
             <ul className="space-y-3">
               {results.map((r) => (
-                <li key={r.hash} className="rounded-xl border hairline bg-white/[0.02] p-3">
+                <li key={r.hash} className="rounded-xl border hairline bg-surface-subtle p-3">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2 text-sm text-ivory"><GlgTokenLogo className="h-5 w-5" />{r.title}</span>
+                    <span className="flex min-w-0 items-center gap-2 text-sm text-foreground"><GlgTokenLogo className="h-5 w-5" />{r.title}</span>
                     <Badge tone="green">Confirmed</Badge>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-4 text-xs">
@@ -675,8 +677,8 @@ export function Playground() {
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
                 {snapshot.fees.buckets.map((b) => (
                   <div key={b.key} className="rounded-lg border hairline p-2 text-center">
-                    <p className="whitespace-nowrap text-sm text-zinc-300">{b.label}</p>
-                    <p className="font-display text-lg text-ivory">{b.shareBps / 100}%</p>
+                    <p className="whitespace-nowrap text-sm text-text-secondary">{b.label}</p>
+                    <p className="font-display text-lg text-foreground">{b.shareBps / 100}%</p>
                     <p className="font-mono text-xs text-gold-bright">{formatGrams(b.amountUg)}</p>
                   </div>
                 ))}

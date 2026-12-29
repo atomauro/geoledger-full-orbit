@@ -924,15 +924,9 @@ export function GradientASCII({
       onPointerMove={handlePointerMove}
       onClick={handleClick}
       className={`gradient-ascii ${hasExplicitPosition ? '' : 'relative '} ${className}`}
-      style={{
-        background:
-          theme === 'light'
-            ? 'radial-gradient(120% 90% at 50% 90%, rgba(212,175,55,0.22), rgba(247,242,228,0.92))'
-            : 'radial-gradient(120% 90% at 50% 88%, rgba(196,144,32,0.22), #080603 72%)',
-        ...style,
-      }}
+      style={style}
     >
-      <canvas ref={canvasRef} aria-hidden="true" className="gradient-ascii-canvas" />
+      <canvas ref={canvasRef} data-theme={theme} aria-hidden="true" className="gradient-ascii-canvas" />
       {children}
     </div>
   );

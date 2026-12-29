@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-provider";
 import { GithubIcon } from "@/components/brand/GithubIcon";
 import { StellarLogo } from "@/components/brand/StellarLogo";
 import { REPO_URL } from "@/lib/deployment";
@@ -16,16 +17,28 @@ const nav = [
 
 export function BrandLogo({ size = 36, className = "" }: { size?: number; className?: string }) {
   return (
-    <Image
-      src="/Imagotipo_dorado.svg"
-      alt="GeoLedger"
-      width={size}
-      height={size}
-      priority
-      unoptimized
-      className={`object-contain ${className}`}
-      style={{ width: "auto", height: size }}
-    />
+    <>
+      <Image
+        src="/Imagotipo_negro.svg"
+        alt="GeoLedger"
+        width={size}
+        height={size}
+        priority
+        unoptimized
+        className={`shrink-0 object-contain dark:hidden ${className}`}
+        style={{ width: "auto", height: size }}
+      />
+      <Image
+        src="/Imagotipo_dorado.svg"
+        alt="GeoLedger"
+        width={size}
+        height={size}
+        priority
+        unoptimized
+        className={`hidden shrink-0 object-contain dark:block ${className}`}
+        style={{ width: "auto", height: size }}
+      />
+    </>
   );
 }
 
@@ -33,14 +46,14 @@ export function SiteHeader() {
   const pathname = usePathname();
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
-      <div className="mx-auto grid min-h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] py-2 md:py-0 items-center gap-3 px-4 md:h-[4.5rem] md:px-6 lg:flex lg:justify-between">
+      <div className="mx-auto grid min-h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] py-2 md:py-0 items-center gap-2 px-3 min-[380px]:px-4 sm:gap-3 md:h-[4.5rem] md:px-6 lg:flex lg:justify-between">
         <Link href="/" className="flex min-w-0 items-center justify-start gap-2.5" aria-label="GeoLedger Full Orbit home">
           <BrandLogo size={36} className="md:!h-10" />
           <span className="flex flex-col leading-none">
             <span className="text-base font-semibold tracking-tight text-foreground lg:text-lg">
               Geo<span className="text-gold">Ledger</span>
             </span>
-            <span className="mt-1 whitespace-nowrap font-mono text-xs uppercase tracking-[0.06em] sm:tracking-[0.22em] text-gold/80">Full Orbit · Stellar</span>
+            <span className="mt-1 whitespace-nowrap font-mono text-xs uppercase tracking-[0.06em] sm:tracking-[0.22em] text-gold dark:text-gold/80">Full Orbit<span className="hidden min-[380px]:inline"> · Stellar</span></span>
           </span>
         </Link>
 
@@ -62,10 +75,10 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="flex items-center justify-end gap-2 md:gap-3">
-          <span className="hidden items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-sm font-medium text-emerald-400 sm:inline-flex">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 md:gap-3">
+          <span className="hidden items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-sm font-medium text-success sm:inline-flex">
             <StellarLogo className="h-4 w-4" />
-            Stellar Testnet · Protocol 30
+            <span className="lg:hidden">Testnet</span><span className="hidden lg:inline">Stellar Testnet · Protocol 30</span>
           </span>
           <a
             href={REPO_URL}
@@ -76,12 +89,14 @@ export function SiteHeader() {
           >
             <GithubIcon className="h-4 w-4" />
           </a>
+          <ThemeToggle />
           <Link
             href="/terminal"
+            aria-label="Open Terminal"
             className="gold-gradient-btn inline-flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 sm:px-3.5 text-xs font-semibold transition-opacity hover:opacity-90 sm:px-4 sm:text-sm"
           >
-            Open Terminal
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <span className="min-[440px]:hidden">Terminal</span><span className="hidden min-[440px]:inline">Open Terminal</span>
+            <ArrowUpRight aria-hidden="true" className="hidden h-3.5 w-3.5 min-[440px]:block" />
           </Link>
         </div>
       </div>

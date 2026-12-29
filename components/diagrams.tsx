@@ -1,6 +1,6 @@
 /** SVG architecture and flow diagrams for the protocol docs, styled with the GeoLedger gold palette. */
 
-const GOLD = "#d4af37";
+const GOLD = "var(--diagram-gold)";
 
 function Node({
   x,
@@ -21,12 +21,12 @@ function Node({
 }) {
   return (
     <g>
-      <rect x={x} y={y} width={w} height={h} rx={12} fill={accent ? "rgba(212,175,55,0.12)" : "#141414"} stroke={accent ? GOLD : "#2e2e2e"} strokeWidth={accent ? 1.5 : 1} />
-      <text x={x + w / 2} y={y + (sub ? h / 2 - 4 : h / 2 + 5)} textAnchor="middle" fill="#fafafa" fontSize={14} fontWeight={600}>
+      <rect x={x} y={y} width={w} height={h} rx={12} fill={accent ? "rgba(212,175,55,0.12)" : "var(--diagram-node)"} stroke={accent ? GOLD : "var(--diagram-border)"} strokeWidth={accent ? 1.5 : 1} />
+      <text x={x + w / 2} y={y + (sub ? h / 2 - 4 : h / 2 + 5)} textAnchor="middle" fill="var(--foreground)" fontSize={14} fontWeight={600}>
         {title}
       </text>
       {sub && (
-        <text x={x + w / 2} y={y + h / 2 + 15} textAnchor="middle" fill="#c4c4cc" fontSize={13}>
+        <text x={x + w / 2} y={y + h / 2 + 15} textAnchor="middle" fill="var(--muted-foreground)" fontSize={13}>
           {sub}
         </text>
       )}
@@ -39,7 +39,7 @@ function Arrow({ d, label, lx, ly, dashed = false }: { d: string; label?: string
     <g>
       <path d={d} fill="none" stroke={GOLD} strokeOpacity={0.75} strokeWidth={1.5} strokeDasharray={dashed ? "5 4" : undefined} markerEnd="url(#arrowHead)" />
       {label && lx !== undefined && ly !== undefined && (
-        <text x={lx} y={ly} textAnchor="middle" fill="#d4af37" fontSize={13} fontFamily="var(--font-geist-mono), monospace">
+        <text x={lx} y={ly} textAnchor="middle" fill="var(--gold)" fontSize={13} fontFamily="var(--font-geist-mono), monospace">
           {label}
         </text>
       )}
@@ -149,15 +149,15 @@ export function RedemptionFlowDiagram() {
 
 export function FeeSplitDiagram() {
   const parts = [
-    { label: "Holders", pct: 20, color: "#f5d77a", note: "GLG holders" },
-    { label: "Velocity", pct: 10, color: "#d4af37", note: "Transfer activity" },
-    { label: "Producers", pct: 10, color: "#b8923f", note: "Gold producers" },
-    { label: "Merchants", pct: 10, color: "#8a7325", note: "Merchant partners" },
-    { label: "Operations", pct: 50, color: "#c9a227", note: "Protocol operations" },
+    { label: "Holders", pct: 20, color: "var(--fee-holders)", note: "GLG holders" },
+    { label: "Velocity", pct: 10, color: "var(--gold)", note: "Transfer activity" },
+    { label: "Producers", pct: 10, color: "var(--fee-producers)", note: "Gold producers" },
+    { label: "Merchants", pct: 10, color: "var(--fee-merchants)", note: "Merchant partners" },
+    { label: "Operations", pct: 50, color: "var(--fee-operations-muted)", note: "Protocol operations" },
   ];
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed text-zinc-300">Each managed P2P transfer fee is accounted exactly across five buckets.</p>
+      <p className="text-sm leading-relaxed text-text-secondary">Each managed P2P transfer fee is accounted exactly across five buckets.</p>
       <div className="flex h-4 w-full overflow-hidden rounded-full border border-border/80" role="img" aria-label="Fee split: holders 20%, velocity 10%, producers 10%, merchants 10%, operations 50%">
         {parts.map((p) => (
           <div key={p.label} style={{ width: `${p.pct}%`, background: p.color }} />
@@ -171,11 +171,11 @@ export function FeeSplitDiagram() {
               <span className="whitespace-nowrap text-sm font-semibold text-foreground">{p.label}</span>
             </div>
             <p className="mt-2 text-2xl font-semibold tabular-nums text-gold-bright">{p.pct}%</p>
-            <p className="mt-1 text-sm text-zinc-300">{p.note}</p>
+            <p className="mt-1 text-sm text-text-secondary">{p.note}</p>
           </li>
         ))}
       </ul>
-      <p className="text-sm leading-relaxed text-zinc-300">
+      <p className="text-sm leading-relaxed text-text-secondary">
         Integer accounting conserves the collected total, including micro-fees (Bresenham remainder distribution).
       </p>
     </div>
