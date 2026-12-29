@@ -1,33 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { explorer } from "@/lib/deployment";
 import { formatGrams, formatUsdE7, shortId } from "@/lib/format";
-import type { Snapshot } from "@/lib/snapshot-types";
+import { useProtocolSnapshot } from "./protocol-provider";
+import { DocsTelemetrySkeleton } from "./skeletons";
 import { FeeDonut, OracleChart, SolvencyChart } from "./charts";
 import { ExplorerLink, Pill } from "./ui";
 import { GlgTokenLogo } from "./brand/GlgTokenLogo";
 import { StellarLogo } from "./brand/StellarLogo";
 
-/** Live telemetry strip ported from gold-app's TestnetTelemetryPanel, wired to /api/protocol/snapshot. */
+/** Live telemetry strip wired to the shared resilient protocol snapshot provider. */
 export function DocsLiveTelemetry() {
-  const [snap, setSnap] = useState<Snapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/protocol/snapshot", { cache: "no-store" });
-      if (res.ok) setSnap((await res.json()) as Snapshot);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    queueMicrotask(() => void load());
-  }, []);
+  const { data: snap, status, isRefreshing, refresh } = useProtocolSnapshot();
 
   return (
     <section className="rounded-2xl border border-gold/30 bg-gradient-to-br from-gold/[0.08] via-card to-card p-5 md:p-6">
@@ -35,7 +20,7 @@ export function DocsLiveTelemetry() {
         <div>
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <StellarLogo className="h-4 w-4 text-foreground" />
-            Stellar Testnet · Live RPC
+            Stellar Testnet · {status === "cached" ? "Cached Snapshot" : "Live RPC"}
             {snap?.ledger && <span className="font-mono">· Ledger #{snap.ledger.toLocaleString("en-US")}</span>}
           </p>
           <h2 className="mt-1 text-lg font-bold text-foreground">Live Soroban Proof-of-Reserve &amp; GLG Supply</h2>
@@ -45,20 +30,17 @@ export function DocsLiveTelemetry() {
         </div>
         <button
           type="button"
-          onClick={() => void load()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-gold/50 hover:text-foreground"
+          onClick={() => void refresh(true)}
+          disabled={isRefreshing}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-gold/50 hover:text-foreground disabled:opacity-60"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+          {isRefreshing ? "Syncing…" : "Refresh"}
         </button>
       </div>
 
       {!snap ? (
-        <div className="mt-5 grid gap-3 sm:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl border border-border bg-background/40" />
-          ))}
-        </div>
+        <DocsTelemetrySkeleton />
       ) : (
         <>
           <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -73,7 +55,7 @@ export function DocsLiveTelemetry() {
           </div>
 
           <div className="mt-5 grid gap-4 lg:grid-cols-3">
-            <ChartCard title="Reserves vs circulating GLG">
+            <ChartCard title="Reserves vs circulating GLG" badge={status === "cached" ? "Cached" : "Live"}>
               <SolvencyChart
                 lockedUg={snap.reserves.lockedPureUg}
                 circulatingUg={snap.reserves.circulatingUg}
@@ -81,10 +63,10 @@ export function DocsLiveTelemetry() {
                 pendingEscrowUg={snap.escrow.escrowBalanceUg}
               />
             </ChartCard>
-            <ChartCard title="Oracle quorum & deviation band">
+            <ChartCard title="Oracle quorum & deviation band" badge={status === "cached" ? "Cached" : "Live"}>
               <OracleChart quotes={snap.priceGuard.quotes} medianE7={snap.priceGuard.medianPriceE7} maxDeviationBps={snap.priceGuard.maxDeviationBps} />
             </ChartCard>
-            <ChartCard title="Fee pool split 20/10/10/10/50">
+            <ChartCard title="Fee pool split 20/10/10/10/50" badge={status === "cached" ? "Cached" : "Live"}>
               <FeeDonut buckets={snap.fees.buckets} totalLabel={formatGrams(snap.fees.totalCollectedUg)} />
               <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 {snap.fees.buckets.map((b) => (
@@ -125,12 +107,12 @@ function Tile({ label, value, hint, tone }: { label: string; value: React.ReactN
   );
 }
 
-function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
+function ChartCard({ title, badge = "Live", children }: { title: string; badge?: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-border/80 bg-background/40 p-3">
       <div className="mb-1 flex items-center justify-between">
         <p className="text-sm font-semibold text-foreground">{title}</p>
-        <Pill tone="gold">Live</Pill>
+        <Pill tone={badge === "Cached" ? "warn" : "gold"}>{badge}</Pill>
       </div>
       {children}
     </div>

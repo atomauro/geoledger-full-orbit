@@ -1,5 +1,4 @@
-import { Config, Horizon } from "@stellar/stellar-sdk";
-import { nativeToScVal } from "@stellar/stellar-sdk";
+import { Config, Horizon, nativeToScVal } from "@stellar/stellar-sdk";
 import {
   ACCOUNTS,
   CONTRACTS,
@@ -12,8 +11,9 @@ import {
   WASM_HASHES,
 } from "@/lib/deployment";
 import { bytesToHex, toBigInt } from "@/lib/format";
-import { simulateRead } from "./simulate";
 import { withTimeout } from "@/lib/errors";
+import { runtimeEnv } from "./env";
+import { simulateRead } from "./simulate";
 
 type Rec = Record<string, unknown>;
 
@@ -21,6 +21,12 @@ const GUARD_STATES = ["Healthy", "Insufficient quorum", "Stale quotes", "Oracle 
 const PARCEL_STATES = ["", "Scanned", "Assigned", "Locked in vault", "In redemption", "Delivered", "Refined"];
 const SETTLEMENT = ["Physical delivery", "USDC settlement"];
 const REDEMPTION_STATUS = ["Pending", "Fulfilled", "Cancelled"];
+
+const SNAPSHOT_KV_KEY = "protocol:snapshot:v1";
+export const SNAPSHOT_FRESH_TTL_MS = 15_000;
+const SNAPSHOT_STALE_TTL_SECS = 86_400;
+const HORIZON_TIMEOUT_MS = 8_000;
+const LEDGER_TIMEOUT_MS = 8_000;
 
 export interface RedemptionView {
   id: number;
@@ -34,10 +40,21 @@ export interface RedemptionView {
   receiptHash: string | null;
 }
 
+export interface SnapshotConnectionMeta {
+  status: "live" | "cached";
+  syncedAt: string;
+  latencyMs: number;
+  ledger: number | null;
+  rpcHealthy: boolean;
+  horizonHealthy: boolean;
+  contractsCount: number;
+}
+
 export interface Snapshot {
   network: string;
   fetchedAt: string;
   ledger: number | null;
+  meta?: SnapshotConnectionMeta;
   contracts: typeof CONTRACTS;
   wasmHashes: typeof WASM_HASHES;
   accounts: typeof ACCOUNTS;
@@ -99,36 +116,67 @@ export interface Snapshot {
   transactions: { step: string; hash: string; source: string }[];
 }
 
+interface CachedRecord {
+  snapshot: Snapshot;
+  storedAt: number;
+}
+
+let memoryCache: CachedRecord | null = null;
+
+/** Clears the in-isolate snapshot cache (used by tests). */
+export function resetSnapshotCacheForTests(): void {
+  memoryCache = null;
+}
+
 function ratio(locked: bigint, circulating: bigint): string {
   if (circulating === 0n) return "n/a";
   const hundredths = (locked * 10_000n) / circulating;
   return `${hundredths / 100n}.${(hundredths % 100n).toString().padStart(2, "0")}%`;
 }
 
-async function glgBalances(): Promise<Record<string, string>> {
-  Config.setTimeout(20_000);
+async function glgBalances(): Promise<{ balances: Record<string, string>; healthy: boolean }> {
+  Config.setTimeout(HORIZON_TIMEOUT_MS);
   const horizon = new Horizon.Server(HORIZON_URL);
   const names = ["treasury", "fee_pool", "demo_user", "demo_merchant"] as const;
   const out: Record<string, string> = {};
+  let okCount = 0;
+
   await Promise.all(
     names.map(async (name) => {
-      try {
-        const account = await withTimeout(horizon.loadAccount(ACCOUNTS[name]), 20_000);
-        const line = account.balances.find(
-          (b) => "asset_code" in b && b.asset_code === "GLG" && "asset_issuer" in b && b.asset_issuer === GLG_ISSUER,
-        );
-        out[name] = line?.balance ?? "0";
-      } catch {
-        out[name] = "unavailable";
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const account = await withTimeout(horizon.loadAccount(ACCOUNTS[name]), HORIZON_TIMEOUT_MS);
+          const line = account.balances.find(
+            (b) => "asset_code" in b && b.asset_code === "GLG" && "asset_issuer" in b && b.asset_issuer === GLG_ISSUER,
+          );
+          out[name] = line?.balance ?? "0";
+          okCount += 1;
+          return;
+        } catch {
+          if (attempt < 2) await new Promise((r) => setTimeout(r, 200));
+        }
       }
+      out[name] = "unavailable";
     }),
   );
-  return out;
+
+  return { balances: out, healthy: okCount > 0 };
+}
+
+async function fetchLatestLedger(): Promise<number | null> {
+  try {
+    const { server } = await import("./simulate");
+    const info = await withTimeout(server.getLatestLedger(), LEDGER_TIMEOUT_MS);
+    return info.sequence;
+  } catch {
+    return null;
+  }
 }
 
 export async function loadSnapshot(): Promise<Snapshot> {
+  const startedAt = Date.now();
   const parcelArg = nativeToScVal(Buffer.from(PILOT_PARCEL.rfidHash, "hex"), { type: "bytes" });
-  const [reserve, guard, quotes, supply, fees, schedule, stats, redemptions, parcel, root, balances] = await Promise.all([
+  const [reserve, guard, quotes, supply, fees, schedule, stats, redemptions, parcel, root, balanceResult, ledger] = await Promise.all([
     simulateRead<Rec>(CONTRACTS.reserveGovernor, "get_reserve_summary"),
     simulateRead<Rec>(CONTRACTS.reserveGovernor, "get_price_guard_status"),
     simulateRead<Rec[]>(CONTRACTS.reserveGovernor, "get_oracle_quotes"),
@@ -146,16 +194,11 @@ export async function loadSnapshot(): Promise<Snapshot> {
       nativeToScVal(TRACEABILITY.dateKey, { type: "u32" }),
     ]),
     glgBalances(),
+    fetchLatestLedger(),
   ]);
 
-  let ledger: number | null = null;
-  try {
-    const { server } = await import("./simulate");
-    ledger = (await server.getLatestLedger()).sequence;
-  } catch {
-    ledger = null;
-  }
-
+  const fetchedAt = new Date().toISOString();
+  const latencyMs = Math.max(1, Date.now() - startedAt);
   const locked = toBigInt(reserve.total_locked_pure_ug);
   const circulating = toBigInt(supply[1]);
   const bucket = (key: string, label: string, shareBps: number, field: string) => ({
@@ -167,8 +210,17 @@ export async function loadSnapshot(): Promise<Snapshot> {
 
   return {
     network: NETWORK_LABEL,
-    fetchedAt: new Date().toISOString(),
+    fetchedAt,
     ledger,
+    meta: {
+      status: "live",
+      syncedAt: fetchedAt,
+      latencyMs,
+      ledger,
+      rpcHealthy: true,
+      horizonHealthy: balanceResult.healthy,
+      contractsCount: Object.keys(CONTRACTS).length,
+    },
     contracts: CONTRACTS,
     wasmHashes: WASM_HASHES,
     accounts: ACCOUNTS,
@@ -180,7 +232,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
       enforceExternalPor: Boolean(reserve.enforce_external_por),
       lastExternalAuditAt: Number(reserve.last_external_audit_at),
       circulatingUg: circulating.toString(),
-      paused: Boolean(supply[2]),
+      paused: Boolean(supply[4]),
       solvencyRatio: ratio(locked, circulating),
     },
     priceGuard: {
@@ -198,14 +250,14 @@ export async function loadSnapshot(): Promise<Snapshot> {
       })),
     },
     fees: {
-      transferFeeBps: Number(schedule[1]),
+      transferFeeBps: Number(schedule[0]),
       totalCollectedUg: toBigInt(fees.total_collected_ug).toString(),
       buckets: [
-        bucket("holders", "Holders", 2000, "holders_20_ug"),
-        bucket("velocity", "Velocity", 1000, "velocity_10_ug"),
-        bucket("producers", "Producers", 1000, "producers_10_ug"),
-        bucket("merchants", "Merchants", 1000, "merchants_10_ug"),
-        bucket("operations", "Operations", 5000, "operations_50_ug"),
+        bucket("holders", "Holders", Number(schedule[1]), "holders_ug"),
+        bucket("velocity", "Velocity", Number(schedule[2]), "velocity_ug"),
+        bucket("producers", "Producers", Number(schedule[3]), "producers_ug"),
+        bucket("merchants", "Merchants", Number(schedule[4]), "merchants_ug"),
+        bucket("operations", "Operations", Number(schedule[5]), "operations_ug"),
       ],
     },
     escrow: {
@@ -249,7 +301,87 @@ export async function loadSnapshot(): Promise<Snapshot> {
         anchorTx: TRACEABILITY.anchorTx,
       },
     },
-    balances,
+    balances: balanceResult.balances,
     transactions: TRANSACTIONS.map((t) => ({ step: t.step, hash: t.hash, source: t.source ?? "" })),
   };
+}
+
+function parseCachedRecord(raw: string | null): CachedRecord | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<CachedRecord>;
+    if (!parsed || typeof parsed.storedAt !== "number" || !parsed.snapshot || typeof parsed.snapshot !== "object") {
+      return null;
+    }
+    return { snapshot: parsed.snapshot as Snapshot, storedAt: parsed.storedAt };
+  } catch {
+    return null;
+  }
+}
+
+function withCachedMeta(snapshot: Snapshot, status: "live" | "cached", rpcHealthy: boolean, latencyMs: number): Snapshot {
+  const prev = snapshot.meta;
+  return {
+    ...snapshot,
+    meta: {
+      status,
+      syncedAt: prev?.syncedAt ?? snapshot.fetchedAt,
+      latencyMs,
+      ledger: snapshot.ledger,
+      rpcHealthy,
+      horizonHealthy: prev?.horizonHealthy ?? true,
+      contractsCount: prev?.contractsCount ?? Object.keys(CONTRACTS).length,
+    },
+  };
+}
+
+/**
+ * Loads the protocol snapshot with L1 memory + GUARD_KV stale-while-revalidate caching.
+ * Serves fresh KV/memory snapshots within 15s, and falls back to the last real on-chain
+ * snapshot (marked status: "cached") if Stellar Testnet RPC temporarily fails.
+ */
+export async function loadCachedSnapshot(
+  options: { forceRefresh?: boolean; fetcher?: () => Promise<Snapshot> } = {},
+): Promise<Snapshot> {
+  const { forceRefresh = false, fetcher = loadSnapshot } = options;
+  const startedAt = Date.now();
+  const now = startedAt;
+  const env = await runtimeEnv();
+  const kv = env.GUARD_KV;
+
+  let staleCandidate: CachedRecord | null = memoryCache;
+
+  if (!forceRefresh && memoryCache && now - memoryCache.storedAt < SNAPSHOT_FRESH_TTL_MS) {
+    return withCachedMeta(memoryCache.snapshot, "live", true, Math.max(1, Date.now() - startedAt));
+  }
+
+  if (kv) {
+    try {
+      const fromKv = parseCachedRecord(await kv.get(SNAPSHOT_KV_KEY));
+      if (fromKv) {
+        if (!staleCandidate || fromKv.storedAt > staleCandidate.storedAt) staleCandidate = fromKv;
+        if (!forceRefresh && now - fromKv.storedAt < SNAPSHOT_FRESH_TTL_MS) {
+          memoryCache = fromKv;
+          return withCachedMeta(fromKv.snapshot, "live", true, Math.max(1, Date.now() - startedAt));
+        }
+      }
+    } catch {
+      // Proceed to live fetch when KV read fails.
+    }
+  }
+
+  try {
+    const live = await fetcher();
+    const record: CachedRecord = { snapshot: live, storedAt: Date.now() };
+    memoryCache = record;
+    if (kv) {
+      await kv.put(SNAPSHOT_KV_KEY, JSON.stringify(record), { expirationTtl: SNAPSHOT_STALE_TTL_SECS }).catch(() => {});
+    }
+    return live;
+  } catch (err) {
+    if (staleCandidate) {
+      return withCachedMeta(staleCandidate.snapshot, "cached", false, Math.max(1, Date.now() - startedAt));
+    }
+    throw err;
+  }
 }

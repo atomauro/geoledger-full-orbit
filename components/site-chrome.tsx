@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-provider";
 import { GithubIcon } from "@/components/brand/GithubIcon";
-import { StellarLogo } from "@/components/brand/StellarLogo";
+import { ConnectionStatusPopover } from "@/components/connection-popover";
 import { REPO_URL } from "@/lib/deployment";
 
 const nav = [
@@ -76,10 +76,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 md:gap-3">
-          <span className="hidden items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-sm font-medium text-success sm:inline-flex">
-            <StellarLogo className="h-4 w-4" />
-            <span className="lg:hidden">Testnet</span><span className="hidden lg:inline">Stellar Testnet · Protocol 30</span>
-          </span>
+          <ConnectionStatusPopover />
           <a
             href={REPO_URL}
             target="_blank"

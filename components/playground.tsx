@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Fingerprint, LoaderCircle } from "lucide-react";
 import { ACCOUNTS, explorer } from "@/lib/deployment";
 import { formatGrams, shortId } from "@/lib/format";
-import type { Snapshot } from "@/lib/snapshot-types";
+import { useProtocolSnapshot } from "./protocol-provider";
+import { TerminalProtocolSkeleton } from "./skeletons";
 import {
   clearDemoWallet,
   connectKitWallet,
@@ -57,7 +58,7 @@ export function Playground() {
   const { theme } = useTheme();
   const [wallet, setWallet] = useState<ActiveWallet | null>(null);
   const [holder, setHolder] = useState<HolderStatus | null>(null);
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const { data: snapshot, refresh: refreshProtocolSnapshot } = useProtocolSnapshot();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<AppError | null>(null);
@@ -103,8 +104,8 @@ export function Playground() {
   }, []);
 
   const refreshSnapshot = useCallback(async () => {
-    setSnapshot(await requestJson<Snapshot>("/api/protocol/snapshot", { cache: "no-store" }, 30_000));
-  }, []);
+    await refreshProtocolSnapshot(true);
+  }, [refreshProtocolSnapshot]);
 
   const latestActions = useRef<Record<string, () => Promise<void>>>({});
   useEffect(() => {
@@ -122,9 +123,8 @@ export function Playground() {
     queueMicrotask(() => {
       const restored = restoreDemoWallet();
       if (restored) setWallet(restored);
-      void refreshSnapshot().catch((err) => setError(normalizeError(err).message));
     });
-  }, [refreshSnapshot]);
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -698,7 +698,7 @@ export function Playground() {
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted">Loading live state…</p>
+            <TerminalProtocolSkeleton />
           )}
         </Panel>
       </div>

@@ -1,1 +1,1 @@
-export type { Snapshot, RedemptionView } from "@/lib/server/snapshot";
+export type { Snapshot, SnapshotConnectionMeta, RedemptionView } from "@/lib/server/snapshot";

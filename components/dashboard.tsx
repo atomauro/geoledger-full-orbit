@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useProtocolSnapshot } from "./protocol-provider";
+import { DashboardSkeleton } from "./skeletons";
+import { formatRelativeTime } from "@/lib/client/snapshot-store";
 import {
   Activity,
   ArrowRight,
@@ -16,6 +18,7 @@ import {
   Lock,
   MapPin,
   Receipt,
+  RefreshCw,
   Scale,
   ShieldCheck,
   Split,
@@ -34,46 +37,55 @@ import { UsdcLogo } from "./brand/UsdcLogo";
 import { RedemptionRow, RedemptionStatus, SettlementIcon } from "./redemptions";
 import { Badge, ExplorerLink, KeyValue, Panel, Pill, Stat } from "./ui";
 
-const REFRESH_MS = 15_000;
-
 function stepLabel(step: string): string {
   return step.replace(/^demo_user_/, "holder_").replace(/demo/gi, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export function Dashboard() {
-  const [data, setData] = useState<Snapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/protocol/snapshot", { cache: "no-store" });
-      if (!res.ok) throw new Error("Snapshot unavailable");
-      setData((await res.json()) as Snapshot);
-      setError(null);
-    } catch {
-      setError("Live protocol data is temporarily unavailable.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => void load());
-    const id = setInterval(() => void load(), REFRESH_MS);
-    const onFocus = () => void load();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, [load]);
+  const { data, status, isRefreshing, lastSyncedAt, error, refresh } = useProtocolSnapshot();
+  const showCachedBanner = Boolean(data && (status === "degraded" || (status === "cached" && (error || data.meta?.status === "cached"))));
 
   return (
     <div className="space-y-6">
       <Hero data={data} />
-      {error && <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-danger">{error}</p>}
-      {loading && !data && <SkeletonGrid />}
+      {showCachedBanner && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-warning">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+            <span>
+              Showing verified on-chain snapshot{lastSyncedAt ? ` (synced ${formatRelativeTime(lastSyncedAt)})` : ""} while reconnecting to Stellar Testnet.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh(true)}
+            disabled={isRefreshing}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-background/70 px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:border-gold/50 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+            {isRefreshing ? "Syncing…" : "Retry now"}
+          </button>
+        </div>
+      )}
+      {!data && (isRefreshing || status === "syncing") && <DashboardSkeleton />}
+      {!data && !isRefreshing && error && (
+        <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-gold/30 bg-card p-5 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-semibold text-foreground">Reconnecting to Stellar Testnet</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              On-chain RPC responses are taking longer than expected. Your connection will retry automatically or you can refresh immediately.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh(true)}
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-gold/40 bg-gold/10 px-4 py-2 text-sm font-semibold text-gold transition-colors hover:bg-gold/20"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Retry connection
+          </button>
+        </div>
+      )}
       {data && (
         <>
           <ReserveStats data={data} />
@@ -162,16 +174,6 @@ function Hero({ data }: { data: Snapshot | null }) {
         </div>
       </div>
     </section>
-  );
-}
-
-function SkeletonGrid() {
-  return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" aria-busy="true" aria-label="Loading protocol data">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-32 animate-pulse rounded-xl border border-border bg-card" />
-      ))}
-    </div>
   );
 }
 

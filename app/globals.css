@@ -279,13 +279,41 @@
 
 @keyframes geo-rise {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
+}
+
+@keyframes geo-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.geo-skeleton {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--muted) 90%, transparent) 0%,
+    color-mix(in oklab, var(--gold) 14%, var(--card)) 50%,
+    color-mix(in oklab, var(--muted) 90%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: geo-shimmer 1.6s ease-in-out infinite;
+}
+
+.dark .geo-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(212, 175, 55, 0.14) 50%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  background-size: 200% 100%;
 }
 
 .geo-stagger > * {
@@ -309,7 +337,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .geo-stagger > * {
+  .geo-stagger > *,
+  .geo-skeleton {
     animation: none;
   }
 }
