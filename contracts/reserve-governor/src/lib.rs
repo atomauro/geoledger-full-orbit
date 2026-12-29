@@ -1,20 +1,20 @@
 #![no_std]
 //! GeoLedger Canonical Proof-of-Reserve & Binational Traceability Governor (Soroban).
 //!
-//! Mantiene de forma nativa en Stellar la máquina de estados física por lingote/parcela RFID:
+//! Maintains the physical state machine of each RFID-tagged bar or parcel natively on Stellar:
 //! `Scan -> Refine (>= 995.0 ‰) -> Assign -> Lock -> UnlockForRedemption -> Deliver`,
-//! más anclaje de raíces Merkle diarias de trazabilidad oficial (PTM/OTTM Colombia y SUNAT Perú)
-//! y techo verificable por auditoría física externa (Proof-of-Reserve).
+//! plus daily official traceability Merkle roots (PTM/OTTM Colombia and SUNAT Peru)
+//! and a verifiable ceiling set by external physical audits (Proof of Reserves).
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, symbol_short, Address,
     BytesN, Env, Symbol, Vec,
 };
 
-pub const MIN_BACKING_FINENESS_BPS: u32 = 9_950; // 995.0 ‰ (doré sin refinar queda bloqueado para GLG)
+pub const MIN_BACKING_FINENESS_BPS: u32 = 9_950; // 995.0 ‰ (unrefined dore cannot back GLG)
 pub const MAX_BATCH_PARCELS: u32 = 50;
-pub const MIN_AUDIT_STALENESS_SECS: u64 = 86_400; // 1 día
-pub const DEFAULT_AUDIT_STALENESS_SECS: u64 = 95 * 86_400; // ~95 días
+pub const MIN_AUDIT_STALENESS_SECS: u64 = 86_400; // 1 day
+pub const DEFAULT_AUDIT_STALENESS_SECS: u64 = 95 * 86_400; // ~95 days
 pub const DEFAULT_ORACLE_STALENESS_SECS: u64 = 3_600;
 pub const DEFAULT_ORACLE_DEVIATION_BPS: u32 = 150;
 pub const DEFAULT_MIN_ORACLE_QUORUM: u32 = 2;
@@ -22,8 +22,8 @@ pub const MAX_ORACLES: u32 = 9;
 pub const MIN_ORACLE_STALENESS_SECS: u64 = 60;
 pub const MAX_ORACLE_DEVIATION_LIMIT_BPS: u32 = 5_000;
 
-const TTL_THRESHOLD_LEDGERS: u32 = 30 * 17_280; // ~30 días
-const TTL_EXTEND_TO_LEDGERS: u32 = 120 * 17_280; // ~120 días
+const TTL_THRESHOLD_LEDGERS: u32 = 30 * 17_280; // ~30 days
+const TTL_EXTEND_TO_LEDGERS: u32 = 120 * 17_280; // ~120 days
 
 const ROLE_VAULT_OP: Symbol = symbol_short!("VAULT_OP");
 const ROLE_CUSTODIAN: Symbol = symbol_short!("CUSTODIAN");
@@ -256,6 +256,7 @@ fn when_not_paused(env: &Env) {
 #[contractimpl]
 impl ReserveGovernor {
     /// Atomic CAP-0058 constructor assigning the admin and operational roles.
+    #[allow(clippy::too_many_arguments)] // Contract ABI parameters are fixed by the protocol spec.
     pub fn __constructor(
         env: Env,
         admin: Address,
@@ -341,7 +342,8 @@ impl ReserveGovernor {
         ControllerUpdated { controller }.publish(&env);
     }
 
-    /// Paso 1: Escaneo físico RFID + evidencia fotográfica y pesaje en planta/bóveda.
+    /// Step 1: physical RFID scan with photo evidence and weighing at the plant or vault.
+    #[allow(clippy::too_many_arguments)] // Contract ABI parameters are fixed by the protocol spec.
     pub fn register_scan(
         env: Env,
         operator: Address,
@@ -418,7 +420,8 @@ impl ReserveGovernor {
         Ok(pure_ug)
     }
 
-    /// Transformación metalúrgica de doré (< 995 ‰) a lingote refinado (>= 995 ‰) conservando masa fina.
+    /// Metallurgical conversion of dore (< 995 ‰) into a refined bar (>= 995 ‰), conserving fine mass.
+    #[allow(clippy::too_many_arguments)] // Contract ABI parameters are fixed by the protocol spec.
     pub fn refine_parcel(
         env: Env,
         operator: Address,
@@ -521,7 +524,7 @@ impl ReserveGovernor {
         Ok(refined_pure_ug)
     }
 
-    /// Paso 2: El custodio confirma propiedad y estado de cuenta de bóveda (rechaza < 995.0 ‰).
+    /// Step 2: the custodian confirms ownership and vault status (rejects < 995.0 ‰).
     pub fn confirm_assignment(
         env: Env,
         custodian: Address,
@@ -567,7 +570,7 @@ impl ReserveGovernor {
         Ok(())
     }
 
-    /// Paso 3: Bloquea parcelas asignadas para respaldar acuñación GLG en Stellar SAC.
+    /// Step 3: locks assigned parcels to back GLG issuance through the Stellar SAC.
     pub fn lock_parcels(
         env: Env,
         governor: Address,
@@ -638,7 +641,7 @@ impl ReserveGovernor {
         Ok(added)
     }
 
-    /// Paso 4 (Redención atómica): llamado únicamente por el GlgSacController tras quemar GLG.
+    /// Step 4 (atomic redemption): callable only by GlgSacController after GLG is burned.
     pub fn unlock_for_redemption(
         env: Env,
         rfid_hash: BytesN<32>,
@@ -701,7 +704,7 @@ impl ReserveGovernor {
         Ok(parcel.pure_ug)
     }
 
-    /// Paso 5: El custodio confirma la entrega física del lingote con acta firmada.
+    /// Step 5: the custodian confirms physical delivery of the bar with a signed receipt.
     pub fn confirm_physical_delivery(
         env: Env,
         custodian: Address,
@@ -743,7 +746,7 @@ impl ReserveGovernor {
         Ok(())
     }
 
-    /// Registra conteo físico independiente para limitar acuñación al techo auditado.
+    /// Records an independent physical count that caps issuance at the audited ceiling.
     pub fn attest_external_por(
         env: Env,
         auditor: Address,
@@ -795,7 +798,7 @@ impl ReserveGovernor {
         Ok(())
     }
 
-    /// Ancla en Stellar la raíz Merkle diaria de trazabilidad oficial (0 = CO PTM/RUCOM, 1 = PE SUNAT/REINFO).
+    /// Anchors the daily official traceability Merkle root on Stellar (0 = CO PTM/RUCOM, 1 = PE SUNAT/REINFO).
     pub fn anchor_daily_traceability_root(
         env: Env,
         operator: Address,
@@ -806,7 +809,7 @@ impl ReserveGovernor {
         when_not_paused(&env);
         operator.require_auth();
         ensure_role(&env, &ROLE_VAULT_OP, &operator);
-        if jurisdiction > 1 || date_key < 2024_01_01 || date_key > 2100_12_31 {
+        if jurisdiction > 1 || !(20240101..=21001231).contains(&date_key) {
             return Err(Error::InvalidJurisdiction);
         }
         if Self::is_zero_bytes(&env, &merkle_root) {
@@ -830,7 +833,7 @@ impl ReserveGovernor {
         Ok(())
     }
 
-    /// Validación cross-contract ejecutada por GlgSacController antes de cada mint.
+    /// Cross-contract check executed by GlgSacController before every mint.
     pub fn assert_mint_capacity(env: Env, required_total_backed_ug: i128) -> Result<(), Error> {
         when_not_paused(&env);
         if required_total_backed_ug < 0 {

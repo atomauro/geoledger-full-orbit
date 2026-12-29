@@ -67,7 +67,7 @@ fn setup_ecosystem<'a>(env: &'a Env) -> Ecosystem<'a> {
         (&admin, &operator, &custodian, &gov_signer, &auditor),
     );
     let gov = ReserveGovernorClient::new(env, &gov_id);
-    reserve_governor::seed_healthy_oracles(&env, &gov_id);
+    reserve_governor::seed_healthy_oracles(env, &gov_id);
 
     let ctrl_id = env.register(GlgSacController, (&admin, &relayer, &officer, &sac_addr));
     let ctrl = GlgSacControllerClient::new(env, &ctrl_id);

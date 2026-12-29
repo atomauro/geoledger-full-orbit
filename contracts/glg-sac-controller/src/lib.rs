@@ -1,15 +1,15 @@
 #![no_std]
-//! Controlador Soroban (SAC Admin) para el activo regulado GLG en Stellar.
+//! Soroban controller (SAC admin) for the regulated GLG asset on Stellar.
 //! Alinea SEP-41, CAP-0058 (`__constructor`), CAP-0067 (`#[contractevent]`),
-//! escala clásica de 7 decimales (`stroops`, 1 GLG = 10^7) frente a 6 decimales EVM (`ug`, 1 GLG = 10^6),
-//! verificación cross-contract contra `ReserveGovernor` en Soroban, autorización de cuentas del sistema
-//! (`AUTH_REQUIRED | AUTH_REVOCABLE | AUTH_CLAWBACK_ENABLED`), liquidación JIT delegada para tarjeta
-//! (`15 g/día`) y custodia + quema atómica de redención física.
+//! classic 7-decimal scale (`stroops`, 1 GLG = 10^7) versus 6-decimal EVM units (`ug`, 1 GLG = 10^6),
+//! cross-contract verification against `ReserveGovernor` on Soroban, authorization of system accounts
+//! (`AUTH_REQUIRED | AUTH_REVOCABLE | AUTH_CLAWBACK_ENABLED`), delegated JIT card settlement
+//! (`15 g/day`), and custody plus atomic burn for physical redemption.
 //!
-//! Nota operativa: Antes o inmediatamente después de transferir `set_admin` a este contrato,
-//! la cuenta emisora clásica debe quedar bloqueada (`masterWeight = 0` y sin firmantes adicionales)
-//! con los flags `AUTH_REQUIRED | AUTH_REVOCABLE | AUTH_CLAWBACK_ENABLED` (o `AUTH_REVOCABLE |
-//! AUTH_CLAWBACK_ENABLED` si se habilita liquidez abierta en SDEX/AMM).
+//! Operational note: before or immediately after transferring `set_admin` to this contract,
+//! the classic issuer account must be locked (`masterWeight = 0` and no additional signers)
+//! with the flags `AUTH_REQUIRED | AUTH_REVOCABLE | AUTH_CLAWBACK_ENABLED` (or `AUTH_REVOCABLE |
+//! AUTH_CLAWBACK_ENABLED` if open liquidity on the SDEX/AMM is enabled).
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
@@ -18,16 +18,16 @@ use soroban_sdk::{
 };
 
 pub const STROOPS_PER_MICROGRAM: i128 = 10; // 7 decimales Stellar SAC / 6 decimales EVM
-pub const DEFAULT_DAILY_CARD_LIMIT_UG: i128 = 15_000_000; // 15 g/día (permisos tarjeta GLG)
-pub const DEFAULT_RAMP_FEE_BPS: u32 = 50; // 0.50 % compra/venta vía rampa / ancla
-pub const DEFAULT_TRANSFER_FEE_BPS: u32 = 30; // 0.30 % envío administrado (0 % comercio exento)
-pub const DEFAULT_CARD_FEE_BPS: u32 = 22; // 0.22 % liquidación JIT tarjeta
-pub const DEFAULT_REDEMPTION_FEE_BPS: u32 = 45; // 0.45 % redención física
+pub const DEFAULT_DAILY_CARD_LIMIT_UG: i128 = 15_000_000; // 15 g/day (GLG card allowance)
+pub const DEFAULT_RAMP_FEE_BPS: u32 = 50; // 0.50% buy/sell through ramp or anchor
+pub const DEFAULT_TRANSFER_FEE_BPS: u32 = 30; // 0.30% managed transfer (0% for exempt merchants)
+pub const DEFAULT_CARD_FEE_BPS: u32 = 22; // 0.22% JIT card settlement
+pub const DEFAULT_REDEMPTION_FEE_BPS: u32 = 45; // 0.45% physical redemption
 pub const MAX_ALLOCATION_CAP_UG: i128 = 1_000_000_000_000_000;
-const TTL_THRESHOLD_LEDGERS: u32 = 120 * 17_280; // ~120 días
-const TTL_EXTEND_TO_LEDGERS: u32 = 180 * 17_280; // ~180 días
-const TEMP_DAY_TTL_THRESHOLD_LEDGERS: u32 = 17_280; // ~24 horas umbral de renovación
-const TEMP_DAY_TTL_LEDGERS: u32 = 2 * 17_280; // ~48 horas para cubetas diarias
+const TTL_THRESHOLD_LEDGERS: u32 = 120 * 17_280; // ~120 days
+const TTL_EXTEND_TO_LEDGERS: u32 = 180 * 17_280; // ~180 days
+const TEMP_DAY_TTL_THRESHOLD_LEDGERS: u32 = 17_280; // ~24 hours renewal threshold
+const TEMP_DAY_TTL_LEDGERS: u32 = 2 * 17_280; // ~48 hours for daily buckets
 pub const MAX_BATCH_ACCOUNTS: u32 = 32;
 
 #[contractclient(name = "ReserveGovernorClient")]
@@ -84,21 +84,21 @@ pub enum DataKey {
     ReserveGovernor,
     Paused,
     DailyCardLimitUg,
-    AuthorizedAllocationUg,  // D6{ug Au}: Cupo manual / override de gobernanza
-    CrossChainAllocatedUg,   // D6{ug Au}: Cupo asignado fuera de Stellar (ej. puente satélite)
-    CirculatingStellarUg,    // D6{ug Au}: Supply neto acuñado en Stellar via SAC
-    TotalEscrowedUg,         // D6{ug Au}: Total de gramos retenidos en escrow de redención
-    RedemptionFeePool,       // Cuenta destino de comisiones por redención física
-    RedemptionFeeBps,        // Tasa en bps (ej. 45 = 0.45 %, tope <= 300 bps)
-    CardFeePool,             // Cuenta destino de comisiones por pagos JIT con tarjeta
-    CardFeeBps,              // Tasa en bps (ej. 22 = 0.22 %, tope <= 200 bps)
-    RampFeePool,             // Cuenta destino para rampa fiat/USDC y envíos gestionados
-    RampFeeBps,              // Tasa compra/venta rampa (ej. 50 = 0.50 %)
-    TransferFeeBps,          // Tasa envío administrado P2P (ej. 30 = 0.30 %)
-    FeeAccounting,           // Contabilidad verificable 20/10/10/10/50
-    MerchantExempt(Address), // Persistent: comercios aliados exentos de comisión (0 %)
-    DailySpentUg(Address, u64), // Temporary: gasto diario por tarjeta en ug
-    RedemptionEscrowUg(Address), // Persistent: gramos apartados para redención física
+    AuthorizedAllocationUg,      // Manual allocation or governance override
+    CrossChainAllocatedUg,       // Allocation held outside Stellar (e.g. a satellite bridge)
+    CirculatingStellarUg,        // Net supply minted on Stellar through the SAC
+    TotalEscrowedUg,             // Total grams held in redemption escrow
+    RedemptionFeePool,           // Destination account for physical redemption fees
+    RedemptionFeeBps,            // Rate in bps (e.g. 45 = 0.45%, cap <= 300 bps)
+    CardFeePool,                 // Destination account for JIT card payment fees
+    CardFeeBps,                  // Rate in bps (e.g. 22 = 0.22%, cap <= 200 bps)
+    RampFeePool,                 // Destination account for fiat/USDC ramp and managed transfer fees
+    RampFeeBps,                  // Ramp buy/sell rate (e.g. 50 = 0.50%)
+    TransferFeeBps,              // Managed P2P transfer rate (e.g. 30 = 0.30%)
+    FeeAccounting,               // Verifiable 20/10/10/10/50 accounting
+    MerchantExempt(Address),     // Persistent: partner merchants exempt from transfer fees (0%)
+    DailySpentUg(Address, u64),  // Temporary: daily card spend in ug
+    RedemptionEscrowUg(Address), // Persistent: grams reserved for physical redemption
     RedemptionEscrowContract,
 }
 
@@ -250,7 +250,7 @@ pub struct GlgSacController;
 
 #[contractimpl]
 impl GlgSacController {
-    /// Constructor atómico CAP-0058 al desplegar el contrato.
+    /// Atomic CAP-0058 constructor executed at deployment.
     pub fn __constructor(
         env: Env,
         admin: Address,
@@ -267,7 +267,7 @@ impl GlgSacController {
         );
     }
 
-    /// Vincula el contrato nativo ReserveGovernor en Soroban como fuente canónica de PoR.
+    /// Binds the Soroban ReserveGovernor as the canonical Proof-of-Reserves source.
     pub fn set_reserve_governor(env: Env, governor: Address) -> Result<(), Error> {
         let admin = Self::require_admin(&env)?;
         admin.require_auth();
@@ -279,7 +279,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Configura el autorizador JIT de tarjetas para pagos delegados mediante `approve`/`transfer_from`.
+    /// Configures the JIT card authorizer for delegated payments via `approve`/`transfer_from`.
     pub fn set_card_settler(env: Env, settler: Address) -> Result<(), Error> {
         let admin = Self::require_admin(&env)?;
         admin.require_auth();
@@ -290,7 +290,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Configura la comisión opcional de redención física (ej. 45 bps = 0.45 %) y su pool destino.
+    /// Configures the optional physical redemption fee (e.g. 45 bps = 0.45%) and its destination pool.
     pub fn set_redemption_fee_config(
         env: Env,
         fee_pool: Address,
@@ -312,7 +312,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Configura la comisión oficial JIT de tarjeta (ej. 22 bps = 0.22 %) y su pool destino.
+    /// Configures the JIT card fee (e.g. 22 bps = 0.22%) and its destination pool.
     pub fn set_card_fee_config(env: Env, fee_pool: Address, fee_bps: u32) -> Result<(), Error> {
         let admin = Self::require_admin(&env)?;
         admin.require_auth();
@@ -328,7 +328,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Configura rampa fiat/ancla (50 bps = 0.50 %), envíos gestionados (30 bps = 0.30 %) y pool de comisiones.
+    /// Configures fiat/anchor ramp (50 bps = 0.50%), managed transfers (30 bps = 0.30%), and the fee pool.
     pub fn set_ramp_config(
         env: Env,
         settler: Address,
@@ -357,7 +357,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Registra o remueve un comercio aliado exento de comisión de transferencia (0 %).
+    /// Adds or removes a partner merchant exempt from transfer fees (0%).
     pub fn set_merchant_exempt(env: Env, merchant: Address, exempt: bool) -> Result<(), Error> {
         let officer = Self::require_officer(&env)?;
         officer.require_auth();
@@ -393,9 +393,9 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Registra o ajusta la reserva apartada en rieles secundarios para evitar doble conteo.
+    /// Records or adjusts reserves allocated to secondary rails to prevent double counting.
     pub fn set_cross_chain_allocation(env: Env, allocated_ug: i128) -> Result<(), Error> {
-        if allocated_ug < 0 || allocated_ug > MAX_ALLOCATION_CAP_UG {
+        if !(0..=MAX_ALLOCATION_CAP_UG).contains(&allocated_ug) {
             return Err(Error::ExceedsAuthorizedAllocation);
         }
         let relayer = Self::require_relayer(&env)?;
@@ -417,7 +417,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Actualiza el techo de partición autorizado por el gobernador o relayer de reservas.
+    /// Updates the partition ceiling authorized by the governor or reserve relayer.
     pub fn sync_partition_allocation(
         env: Env,
         new_allocation_ug: i128,
@@ -449,7 +449,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Autoriza al propio contrato controlador (escrow) y a tesorerías/pools del sistema en el SAC.
+    /// Authorizes the controller contract itself (escrow) and system treasuries/pools on the SAC.
     pub fn authorize_system_accounts(env: Env, accounts: Vec<Address>) -> Result<(), Error> {
         let officer = Self::require_officer(&env)?;
         officer.require_auth();
@@ -467,7 +467,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Autoriza o congela una cuenta en el SAC tras validar KYC/AML (Didit + Croma).
+    /// Authorizes or freezes an account on the SAC after KYC/AML validation.
     pub fn set_authorized(env: Env, account: Address, authorize: bool) -> Result<(), Error> {
         let officer = Self::require_officer(&env)?;
         officer.require_auth();
@@ -479,7 +479,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Acuña GLG en Stellar (6->7 decimales) validando respaldo físico en ReserveGovernor Soroban o partición.
+    /// Mints GLG on Stellar (6 -> 7 decimals) after checking physical backing in ReserveGovernor or the partition.
     pub fn mint(env: Env, to: Address, amount_ug: i128) -> Result<(), Error> {
         Self::require_not_paused(&env)?;
         let stroops = Self::ug_to_stroops(amount_ug)?;
@@ -535,7 +535,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Liquidación Just-In-Time (JIT) directa firmada por el titular respetando tarifa on-chain (22 bps) y tope diario.
+    /// Direct just-in-time (JIT) settlement signed by the holder, honoring the on-chain fee (22 bps) and daily limit.
     pub fn settle_card_payment_jit(
         env: Env,
         user: Address,
@@ -573,7 +573,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Liquidación JIT delegada por el procesador de tarjeta contra allowance (`approve`) usando la tarifa y pool configurados.
+    /// JIT settlement delegated by the card processor against an allowance (`approve`), using the configured fee and pool.
     pub fn settle_card_jit_delegated(
         env: Env,
         user: Address,
@@ -618,7 +618,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Aparta GLG en custodia del controlador antes del despacho físico RFID (p-redencion).
+    /// Moves GLG into controller custody before physical RFID dispatch.
     pub fn escrow_for_redemption(
         env: Env,
         user: Address,
@@ -682,7 +682,7 @@ impl GlgSacController {
             token.transfer(&user, &pool, &fee_stroops);
             Self::record_fee_accounting(&env, fee_ug)?;
         }
-        token.transfer(&user, &env.current_contract_address(), &stroops);
+        token.transfer(&user, env.current_contract_address(), &stroops);
 
         RedemptionEscrowed {
             user,
@@ -693,7 +693,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Quema definitivamente los gramos apartados en escrow tras liberar la parcela física.
+    /// Permanently burns escrowed grams after the physical parcel is released.
     pub fn finalize_redemption_burn(
         env: Env,
         user: Address,
@@ -764,7 +764,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Cancela un escrow de redención física (si la entrega falla o el usuario desiste) y devuelve el GLG.
+    /// Cancels a physical redemption escrow (failed delivery or holder withdrawal) and returns the GLG.
     pub fn cancel_redemption_escrow(
         env: Env,
         user: Address,
@@ -814,7 +814,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Quema directa por el titular (SEP-41 burn) con re-autorización explícita en frontera.
+    /// Direct burn by the holder (SEP-41 burn) with explicit re-authorization at the boundary.
     pub fn redeem_burn(
         env: Env,
         from: Address,
@@ -856,7 +856,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Recuperación o quema regulada por orden judicial (`AUTH_CLAWBACK_ENABLED`).
+    /// Regulated recovery or burn under a legal order (`AUTH_CLAWBACK_ENABLED`).
     pub fn clawback_and_burn(
         env: Env,
         from: Address,
@@ -898,7 +898,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Compra/venta contra ancla SEP-24/38 o rampa bancaria (0.50 % por defecto hacia pool 20/10/10/10/50).
+    /// Buy/sell against a SEP-24/38 anchor or bank ramp (0.50% by default, routed to the 20/10/10/10/50 pool).
     pub fn settle_ramp_trade(
         env: Env,
         from: Address,
@@ -960,7 +960,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Envío gestionado entre participantes KYC (0.30 % estándar, 0 % comercio aliado o pool exento).
+    /// Managed transfer between KYC participants (0.30% standard, 0% for exempt merchants or pools).
     pub fn transfer_p2p_with_fee(
         env: Env,
         from: Address,
@@ -1058,7 +1058,7 @@ impl GlgSacController {
             .unwrap_or_default()
     }
 
-    /// Transfiere el control administrativo del SAC en caso de migración o gobernanza multisig.
+    /// Transfers SAC administrative control for migrations or multisig governance.
     pub fn handover_sac_admin(env: Env, new_sac_admin: Address) -> Result<(), Error> {
         let admin = Self::require_admin(&env)?;
         admin.require_auth();
@@ -1100,8 +1100,6 @@ impl GlgSacController {
     pub fn get_cross_chain_allocated(env: Env) -> i128 {
         Self::cross_chain_ug(&env)
     }
-
-    /// Rota los roles operativos de relayer/oficial de cumplimiento sin tocar el administrador.
 
     /// Registers the RedemptionEscrow contract allowed to report settled burns.
     pub fn set_redemption_escrow(env: Env, escrow: Address) -> Result<(), Error> {
@@ -1147,6 +1145,7 @@ impl GlgSacController {
         Ok(next_circulating)
     }
 
+    /// Rotates the operational relayer and compliance officer roles without changing the admin.
     pub fn set_roles(env: Env, new_relayer: Address, new_officer: Address) -> Result<(), Error> {
         let admin = Self::require_admin(&env)?;
         admin.require_auth();
@@ -1167,7 +1166,7 @@ impl GlgSacController {
         Ok(())
     }
 
-    /// Transfiere el rol de administrador exigiendo firma conjunta del administrador saliente y el entrante.
+    /// Transfers the admin role, requiring signatures from both the outgoing and incoming admin.
     pub fn set_admin(env: Env, new_admin: Address) -> Result<(), Error> {
         let admin = Self::require_admin(&env)?;
         admin.require_auth();
@@ -1368,8 +1367,8 @@ impl GlgSacController {
         *hash == BytesN::from_array(env, &[0u8; 32])
     }
 
-    /// Registra comisiones preservando proporción exacta 20/10/10/10/50 incluso en micro-pagos de 1..9 ug
-    /// mediante programación Bresenham de 10 ranuras sin pérdida de conservación.
+    /// Records fees while preserving the exact 20/10/10/10/50 proportion, even for micro-payments of 1..9 ug,
+    /// using a 10-slot Bresenham schedule that conserves the collected total.
     fn record_fee_accounting(env: &Env, fee_ug: i128) -> Result<(), Error> {
         if fee_ug <= 0 {
             return Ok(());

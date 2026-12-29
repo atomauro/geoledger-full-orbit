@@ -177,7 +177,7 @@ fn test_events_xdr_and_persistent_instance_ttl_lifecycle() {
     });
     client.confirm_assignment(&custodian, &rfid, &h(&env, 42));
     client.lock_parcels(&governor, &vec![&env, rfid.clone()], &h(&env, 43));
-    client.anchor_daily_traceability_root(&operator, &1, &2026_12_11, &h(&env, 91));
+    client.anchor_daily_traceability_root(&operator, &1, &20261211, &h(&env, 91));
 
     env.as_contract(&id, || {
         let p_ttl = env
@@ -187,7 +187,7 @@ fn test_events_xdr_and_persistent_instance_ttl_lifecycle() {
         let t_ttl = env
             .storage()
             .persistent()
-            .get_ttl(&DataKey::TraceRoot(1, 2026_12_11));
+            .get_ttl(&DataKey::TraceRoot(1, 20261211));
         assert!(p_ttl >= 100 * 17_280);
         assert!(t_ttl >= 100 * 17_280);
     });
@@ -275,15 +275,15 @@ fn test_boundary_validation_zero_hashes_duplicates_and_conservation_matrix() {
         Err(Ok(Error::InvalidAmount))
     );
     assert_eq!(
-        client.try_anchor_daily_traceability_root(&operator, &2, &2026_12_11, &h(&env, 7)),
+        client.try_anchor_daily_traceability_root(&operator, &2, &20261211, &h(&env, 7)),
         Err(Ok(Error::InvalidJurisdiction))
     );
     assert_eq!(
-        client.try_anchor_daily_traceability_root(&operator, &0, &2023_12_31, &h(&env, 7)),
+        client.try_anchor_daily_traceability_root(&operator, &0, &20231231, &h(&env, 7)),
         Err(Ok(Error::InvalidJurisdiction))
     );
     assert_eq!(
-        client.try_anchor_daily_traceability_root(&operator, &0, &2026_12_11, &zero_h(&env)),
+        client.try_anchor_daily_traceability_root(&operator, &0, &20261211, &zero_h(&env)),
         Err(Ok(Error::InvalidAmount))
     );
 
