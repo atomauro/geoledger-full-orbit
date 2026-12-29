@@ -56,7 +56,7 @@ export async function verifyTurnstile(opts: TurnstileOptions): Promise<Turnstile
 }
 
 export function turnstileHostnames(configured: string | undefined, development: boolean): Set<string> {
-  const base = (configured ?? "geoledger-full-orbit.mauro-henaog.workers.dev,orbit-geoledger.atomauro.com")
+  const base = (configured ?? "geoledger-full-orbit.mauro-henaog.workers.dev,orbit-geoledger.atomauro.com,geoledger-full-orbit.pages.dev")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);

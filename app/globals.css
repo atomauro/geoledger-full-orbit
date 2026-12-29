@@ -1,59 +1,189 @@
 @import "tailwindcss";
 
-@theme {
-  --color-obsidian: #07070a;
-  --color-obsidian-2: #0d0d12;
-  --color-panel: #111118;
-  --color-panel-2: #17171f;
-  --color-line: #26242a;
-  --color-gold: #d4af5a;
-  --color-gold-bright: #f1d48a;
-  --color-gold-deep: #9a7830;
-  --color-ivory: #f4efe3;
-  --color-muted: #9c958a;
-  --color-emerald: #4cc38a;
-  --color-rose: #e5646e;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+@custom-variant dark (&:is(.dark *));
+
+/* GeoLedger design tokens, ported from atomauro/gold-app (dark theme). */
+:root {
+  --background: oklch(0.08 0 0);
+  --foreground: oklch(0.98 0 0);
+  --card: oklch(0.1 0 0);
+  --card-foreground: oklch(0.98 0 0);
+  --popover: #171a20;
+  --popover-foreground: #f5f5f5;
+  --pop-border: rgba(212, 175, 55, 0.38);
+  --pop-shadow: 0 22px 50px -12px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.65);
+  --primary: oklch(0.85 0.15 85);
+  --primary-foreground: oklch(0.1 0 0);
+  --secondary: oklch(0.15 0 0);
+  --secondary-foreground: oklch(0.98 0 0);
+  --muted: oklch(0.18 0 0);
+  --muted-foreground: #b8b8c2;
+  --accent: oklch(0.85 0.15 85);
+  --accent-foreground: oklch(0.1 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.2 0 0);
+  --input: oklch(0.15 0 0);
+  --ring: oklch(0.85 0.15 85);
+  --gold: oklch(0.85 0.15 85);
+  --gold-dark: oklch(0.7 0.12 85);
+  --radius: 0.75rem;
 }
 
-html {
-  background: var(--color-obsidian);
-  color-scheme: dark;
+@theme inline {
+  --font-sans: var(--font-geist), "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+  --font-display: var(--font-geist), "Geist", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-gold-dark: var(--gold-dark);
+  --color-gold-bright: #f5d77a;
+  --color-gold-deep: #b8860b;
+  --color-obsidian: oklch(0.08 0 0);
+  --color-obsidian-2: oklch(0.1 0 0);
+  --color-panel: oklch(0.1 0 0);
+  --color-panel-2: oklch(0.14 0 0);
+  --color-line: oklch(0.2 0 0);
+  --color-ivory: oklch(0.98 0 0);
+  --color-emerald: #34d399;
+  --color-rose: #f87171;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-body {
-  background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(212, 175, 90, 0.12), transparent 60%),
-    radial-gradient(900px 500px at -10% 20%, rgba(212, 175, 90, 0.06), transparent 60%),
-    var(--color-obsidian);
-  color: var(--color-ivory);
-  min-height: 100vh;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scrollbar-gutter: stable;
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100vh;
+  }
+}
+
+/* Legacy surface classes kept for shared components, restyled to the gold-app card look. */
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+}
+
+.hairline {
+  border-color: color-mix(in oklab, var(--border) 80%, transparent);
 }
 
 .gold-text {
-  background: linear-gradient(120deg, #f6e2a8 0%, #d4af5a 45%, #a37f33 100%);
+  background: linear-gradient(120deg, #ffdd7a 0%, #fac547 50%, #d9981b 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-.panel {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.005)), var(--color-panel);
-  border: 1px solid rgba(212, 175, 90, 0.14);
-  border-radius: 1rem;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 50px -30px rgba(0, 0, 0, 0.9);
-}
-
-.hairline {
-  border-color: rgba(212, 175, 90, 0.14);
-}
-
 .grid-bg {
   background-image:
-    linear-gradient(rgba(212, 175, 90, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(212, 175, 90, 0.05) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at top, black 20%, transparent 75%);
+    linear-gradient(rgba(212, 175, 55, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 175, 55, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at top right, black 10%, transparent 70%);
+}
+
+.gold-gradient-btn {
+  background: linear-gradient(90deg, #b57f13 0%, #e7be4a 50%, #b57f13 100%);
+  color: #000;
+}
+
+.recharts-default-tooltip {
+  background: var(--popover) !important;
+  border: 1px solid var(--pop-border) !important;
+  color: var(--popover-foreground) !important;
+  box-shadow: var(--pop-shadow) !important;
+  opacity: 1 !important;
+}
+
+@keyframes geo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.geo-stagger > * {
+  animation: geo-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.geo-stagger > *:nth-child(2) {
+  animation-delay: 50ms;
+}
+.geo-stagger > *:nth-child(3) {
+  animation-delay: 100ms;
+}
+.geo-stagger > *:nth-child(4) {
+  animation-delay: 150ms;
+}
+.geo-stagger > *:nth-child(5) {
+  animation-delay: 200ms;
+}
+.geo-stagger > *:nth-child(n + 6) {
+  animation-delay: 250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .geo-stagger > * {
+    animation: none;
+  }
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 8px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.2);
+  border-radius: 4px;
+}
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.2) transparent;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.geo-safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+
+/* Wide tables and diagrams scroll inside their own containers instead of widening the mobile viewport. */
+html,
+body {
+  overflow-x: clip;
 }

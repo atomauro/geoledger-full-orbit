@@ -98,7 +98,7 @@ export async function POST(request: Request) {
           status,
           steps,
           granted: false,
-          message: "The daily starter-grant limit was reached. You can still use GLG you already hold.",
+          message: "The daily Testnet allocation limit was reached. You can still use GLG you already hold.",
         });
       }
       const hash = await sendStarterGrant(env.STELLAR_TREASURY_SECRET, address);

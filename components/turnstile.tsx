@@ -75,7 +75,7 @@ export const Turnstile = forwardRef<TurnstileHandle, { action: string; onToken: 
     }, [action]);
 
     if (!SITE_KEY) {
-      return <p className="text-xs text-muted">Bot protection is disabled for local development.</p>;
+      return <p className="text-sm text-muted">Bot protection is disabled for local development.</p>;
     }
     return <div ref={container} className="min-h-[65px]" />;
   },

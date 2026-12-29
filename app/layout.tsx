@@ -1,30 +1,76 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Inter, JetBrains_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
+import { MobileDock } from "@/components/mobile-dock";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-cormorant", display: "swap" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+
+const SITE_NAME = "GeoLedger Full Orbit";
+const SITE_TITLE = "GeoLedger Full Orbit · Institutional Gold RWA on Stellar";
+const SITE_DESCRIPTION =
+  "Gold-backed GLG on Stellar Testnet (Protocol 30): on-chain Proof of Reserves, a multi-oracle XAU/USD price guard, a 5-way programmable fee split, and a timelocked redemption escrow.";
+const SITE_DESCRIPTION_SHORT = "Verified gold liquidity and on-chain Proof of Reserves on Stellar Protocol 30.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://orbit-geoledger.atomauro.com"),
-  title: { default: "GeoLedger Full Orbit · Gold-backed RWA on Stellar", template: "%s · GeoLedger Full Orbit" },
-  description:
-    "Institutional gold-backed asset protocol on Stellar Testnet (Protocol 30): reserve governance, multi-oracle price guard, programmable fee splits, and redemption escrow.",
-  applicationName: "GeoLedger Full Orbit",
-  robots: { index: true, follow: true },
+  title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    "GeoLedger",
+    "GLG",
+    "gold-backed token",
+    "real-world assets",
+    "RWA",
+    "Proof of Reserves",
+    "Stellar",
+    "Soroban",
+    "Protocol 30",
+    "gold traceability",
+  ],
+  authors: [{ name: "GeoLedger" }],
+  creator: "GeoLedger",
+  publisher: "GeoLedger",
+  category: "finance",
+  manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: SITE_NAME,
+    locale: "en_US",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION_SHORT,
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "GeoLedger Full Orbit · Institutional gold settled on Stellar" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    site: "@atomauro",
+    creator: "@atomauro",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION_SHORT,
+    images: ["/og-image.png"],
+  },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false, email: false, address: false },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
 };
 
-export const viewport: Viewport = { themeColor: "#07070a", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0F0F0F",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${cormorant.variable} ${jetbrains.variable}`}>
+    <html lang="en" className={`dark ${geist.variable} ${geistMono.variable}`}>
       <body className="font-sans antialiased">
         <SiteHeader />
-        <main className="mx-auto w-full max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 lg:pb-16 md:px-6 md:pt-8">{children}</main>
         <SiteFooter />
+        <MobileDock />
       </body>
     </html>
   );

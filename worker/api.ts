@@ -37,6 +37,35 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-DNS-Prefetch-Control": "off",
 };
 
+const ASSET_CONTENT_TYPES: Record<string, string> = {
+  html: "text/html; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  txt: "text/plain; charset=utf-8",
+  json: "application/json",
+  webmanifest: "application/manifest+json",
+  svg: "image/svg+xml",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  ico: "image/x-icon",
+  woff2: "font/woff2",
+  woff: "font/woff",
+  map: "application/json",
+};
+
+/** Static asset storage may omit Content-Type; restore it from the extension so browsers never render HTML as text. */
+function withAssetContentType(response: Response, pathname: string): Response {
+  if (response.headers.get("content-type")) return response;
+  const last = pathname.split("/").pop() ?? "";
+  const ext = last.includes(".") ? last.split(".").pop()!.toLowerCase() : "html";
+  const type = ASSET_CONTENT_TYPES[ext] ?? (response.status === 404 ? "text/html; charset=utf-8" : undefined);
+  if (!type) return response;
+  const out = new Response(response.body, response);
+  out.headers.set("content-type", type);
+  return out;
+}
+
 type Handler = (request: Request) => Promise<Response> | Response;
 
 const routes: Record<string, Partial<Record<"GET" | "POST", Handler>>> = {
@@ -70,7 +99,7 @@ const worker = {
       return withHeaders(response, path === "/.well-known/stellar.toml" ? { "Access-Control-Allow-Origin": "*" } : {});
     }
     if (path.startsWith("/api/")) return withHeaders(Response.json({ ok: false, error: "Not found." }, { status: 404 }));
-    return withHeaders(await env.ASSETS.fetch(request));
+    return withHeaders(withAssetContentType(await env.ASSETS.fetch(request), url.pathname));
   },
 };
 

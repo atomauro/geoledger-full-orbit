@@ -13,7 +13,7 @@
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "kv_namespaces": [{ "binding": "GUARD_KV", "id": "02e8ab81292c42a5bcb5c035aa0d399b" }],
   "vars": {
-    "TURNSTILE_HOSTNAMES": "geoledger-full-orbit.mauro-henaog.workers.dev,orbit-geoledger.atomauro.com",
-    "ALLOWED_ORIGINS": "https://geoledger-full-orbit.mauro-henaog.workers.dev,https://orbit-geoledger.atomauro.com"
+    "TURNSTILE_HOSTNAMES": "geoledger-full-orbit.mauro-henaog.workers.dev,orbit-geoledger.atomauro.com,geoledger-full-orbit.pages.dev",
+    "ALLOWED_ORIGINS": "https://geoledger-full-orbit.mauro-henaog.workers.dev,https://orbit-geoledger.atomauro.com,https://geoledger-full-orbit.pages.dev"
   }
 }

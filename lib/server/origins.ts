@@ -1,6 +1,7 @@
 export const DEFAULT_ORIGINS = [
   "https://geoledger-full-orbit.mauro-henaog.workers.dev",
   "https://orbit-geoledger.atomauro.com",
+  "https://geoledger-full-orbit.pages.dev",
 ];
 
 const LOCAL_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:8787", "http://127.0.0.1:8787"];

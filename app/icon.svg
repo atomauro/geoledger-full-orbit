@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 270">
+  <defs>
+    <linearGradient id="oro" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFDD7A"/>
+      <stop offset="0.5" stop-color="#FAC547"/>
+      <stop offset="1" stop-color="#D9981B"/>
+    </linearGradient>
+    <mask id="flecha">
+      <rect width="270" height="270" fill="#fff"/>
+      <path d="M112 168 135 149.5 158 168" fill="none" stroke="#000" stroke-width="10" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <path mask="url(#flecha)" fill="url(#oro)" fill-rule="evenodd" d="M135 4 248 75.5V197.5L140 266.5V150h-10V266.5L22.2 197.5V75.5Z M135 83.3 199 125l-32.3 20.7L135 125l-31 20.7L71 125Z"/>
+</svg>

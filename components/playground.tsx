@@ -15,6 +15,9 @@ import {
   type ActiveWallet,
 } from "@/lib/client/wallet";
 import { Turnstile, TURNSTILE_ENABLED, type TurnstileHandle } from "./turnstile";
+import { GradientASCII } from "./brand/GradientASCII";
+import "./brand/GradientASCII.css";
+import { BrandLogo } from "./site-chrome";
 import { Badge, ExplorerLink, Panel } from "./ui";
 
 interface HolderStatus {
@@ -182,21 +185,66 @@ export function Playground() {
 
   return (
     <div className="space-y-6">
-      <section className="panel relative overflow-hidden p-6 sm:p-8">
-        <div className="grid-bg pointer-events-none absolute inset-0" />
-        <div className="relative">
+      <section className="relative overflow-hidden rounded-2xl border border-gold/25 bg-[#080603] p-6 sm:p-8">
+        <GradientASCII
+          shape="rise"
+          autoMorph
+          clickEffect="wave"
+          theme="dark"
+          scale={1.14}
+          softness={0.56}
+          flow={0.64}
+          density={0.92}
+          opacity={0.85}
+          flicker={0.14}
+          depth={0.26}
+          cellSize={14}
+          radius={0.15}
+          mouseInteraction
+          className="absolute inset-0 z-0 h-full w-full"
+        />
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#060402]/95 via-[#060402]/75 to-[#060402]/40" />
+        <div className="relative z-10">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-gold/35 bg-[#120d05]/80 backdrop-blur-md">
+              <BrandLogo size={28} />
+            </span>
+            <div>
+              <p className="text-base font-semibold tracking-tight text-[#fff4cc]">
+                Geo<span className="text-gold">Ledger</span>
+              </p>
+              <p className="font-mono text-xs uppercase tracking-widest text-gold/80">Gold Terminal · Protocol 30</p>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Badge>Stellar Testnet (Protocol 30)</Badge>
             <Badge tone="green">Real user-signed transactions</Badge>
             <Badge tone="blue">Fee-bump sponsored</Badge>
           </div>
-          <h1 className="mt-4 font-display text-4xl font-semibold sm:text-5xl">Interactive Judge Playground</h1>
-          <p className="mt-3 max-w-3xl text-muted">
+          <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-5xl">Gold Terminal</h1>
+          <p className="mt-3 max-w-3xl text-white/85">
             Connect a wallet, get onboarded with authorized GLG, then sign real Soroban transactions. Network fees are paid by a
             Testnet fee-bump sponsor, so you never need XLM beyond account activation.
           </p>
         </div>
       </section>
+
+      <nav aria-label="Terminal steps" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          ["1", "Connect", "Pick Freighter, LOBSTR, xBull, Albedo, or the instant Testnet wallet."],
+          ["2", "Initialize account", "One click creates your account, trustline, and a Testnet GLG allocation."],
+          ["3", "Send GLG", "Sign a peer-to-peer transfer. The sponsor pays the network fee."],
+          ["4", "Redeem gold", "Lock GLG in the redemption escrow and see it on the ledger."],
+        ].map(([n, title, body]) => (
+          <div key={n} className="flex gap-3 rounded-2xl border border-border/80 bg-card/70 p-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full gold-gradient-btn text-sm font-bold text-black">{n}</span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">{title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
+            </div>
+          </div>
+        ))}
+      </nav>
 
       {error && <p role="alert" className="rounded-lg border border-rose/30 bg-rose/10 px-4 py-3 text-sm text-rose">{error}</p>}
 
@@ -204,13 +252,13 @@ export function Playground() {
         <Panel eyebrow="Step 1" title="Connect a wallet">
           {!wallet ? (
             <div className="space-y-3">
-              <button onClick={() => connect("passkey")} disabled={busy !== null} className="w-full rounded-xl bg-gradient-to-r from-gold-bright to-gold px-5 py-3.5 text-left font-semibold text-black transition hover:brightness-110 disabled:opacity-60">
-                {busy === "passkey" ? "Creating wallet…" : "1-Click Passkey / Instant Demo Wallet"}
-                <span className="mt-0.5 block text-xs font-normal text-black/70">WebAuthn passkey with automatic fallback to an ephemeral Testnet keypair</span>
+              <button onClick={() => connect("passkey")} disabled={busy !== null} className="w-full rounded-xl gold-gradient-btn px-5 py-3.5 text-left font-semibold text-black transition hover:brightness-110 disabled:opacity-60">
+                {busy === "passkey" ? "Creating wallet…" : "1-Click Instant Passkey Account"}
+                <span className="mt-0.5 block text-sm font-normal text-black/70">WebAuthn passkey with automatic fallback to an ephemeral Testnet keypair</span>
               </button>
               <button onClick={() => connect("kit")} disabled={busy !== null} className="w-full rounded-xl border border-gold/30 px-5 py-3.5 text-left font-semibold text-gold-bright transition hover:bg-gold/10 disabled:opacity-60">
                 {busy === "kit" ? "Opening wallet selector…" : "Connect with Stellar Wallets Kit"}
-                <span className="mt-0.5 block text-xs font-normal text-muted">Freighter, LOBSTR, xBull, or Albedo on Testnet</span>
+                <span className="mt-0.5 block text-sm font-normal text-muted">Freighter, LOBSTR, xBull, or Albedo on Testnet</span>
               </button>
             </div>
           ) : (
@@ -232,27 +280,27 @@ export function Playground() {
                 )}
               </div>
               {wallet.kind !== "kit" && (
-                <p className="text-xs text-muted">
-                  Demo keys are Testnet-only and kept in this tab&apos;s session storage. A passkey, when enrolled, confirms each signature.
+                <p className="text-sm text-muted">
+                  Passkey account keys are Testnet-only and kept in this tab&apos;s session storage. A passkey, when enrolled, confirms each signature.
                 </p>
               )}
             </div>
           )}
         </Panel>
 
-        <Panel eyebrow="Step 2" title="1-Click Onboarding" action={ready ? <Badge tone="green">Ready</Badge> : <Badge tone="neutral">Not onboarded</Badge>}>
+        <Panel eyebrow="Step 2" title="Initialize Account" action={ready ? <Badge tone="green">Ready</Badge> : <Badge tone="neutral">Not onboarded</Badge>}>
           <ol className="grid gap-2 text-sm sm:grid-cols-2">
             {[
               ["Fund account", "Friendbot sends Testnet XLM", holder?.exists],
               ["GLG trustline", "You sign the trustline", holder?.hasTrustline],
               ["Issuer authorization", "AUTH_REQUIRED compliance check", holder?.authorized],
-              ["Starter grant", "Treasury sends 10 GLG", Number(holder?.glgBalance ?? 0) > 0],
+              ["Testnet allocation", "Treasury sends 10 GLG", Number(holder?.glgBalance ?? 0) > 0],
             ].map(([label, hint, done]) => (
               <li key={String(label)} className="flex items-start gap-3 rounded-xl border hairline bg-white/[0.02] p-3">
-                <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] ${done ? "bg-emerald/20 text-emerald" : "border border-white/15 text-muted"}`}>{done ? "✓" : ""}</span>
+                <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs ${done ? "bg-emerald/20 text-emerald" : "border border-white/15 text-muted"}`}>{done ? "✓" : ""}</span>
                 <span>
                   <span className="block text-ivory">{label}</span>
-                  <span className="block text-xs text-muted">{hint}</span>
+                  <span className="block text-sm text-muted">{hint}</span>
                 </span>
               </li>
             ))}
@@ -260,13 +308,13 @@ export function Playground() {
           <div className="mt-4">
             <Turnstile ref={onboardingWidget} action="onboarding" onToken={(t) => setTokens((p) => ({ ...p, onboarding: t }))} />
           </div>
-          <button onClick={onboard} disabled={!wallet || busy !== null} className="mt-3 w-full rounded-xl bg-gradient-to-r from-gold-bright to-gold px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy === "onboard" ? "Onboarding on Testnet…" : ready ? "Refresh onboarding status" : "Run onboarding"}
+          <button onClick={onboard} disabled={!wallet || busy !== null} className="mt-3 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+            {busy === "onboard" ? "Initializing account on Testnet…" : ready ? "Refresh account status" : "Initialize account"}
           </button>
           {steps.length > 0 && (
             <ul className="mt-4 space-y-2">
               {steps.map((s, i) => (
-                <li key={`${s.step}-${i}`} className="flex items-center justify-between gap-3 text-xs">
+                <li key={`${s.step}-${i}`} className="flex items-center justify-between gap-3 text-sm">
                   <span className="text-muted">{s.detail}</span>
                   {s.hash && <ExplorerLink href={explorer.tx(s.hash)}>{shortId(s.hash, 6, 6)}</ExplorerLink>}
                 </li>
@@ -285,8 +333,8 @@ export function Playground() {
           <input id="transfer-amount" inputMode="decimal" value={transferAmount} onChange={(e) => setTransferAmount(e.target.value)} className="mt-1.5 w-full rounded-xl border hairline bg-black/30 px-4 py-2.5 font-mono text-ivory outline-none focus:border-gold/60" />
           <label className="mt-3 block text-xs uppercase tracking-wider text-muted" htmlFor="destination">Recipient (authorized GLG holder)</label>
           <input id="destination" value={destination} onChange={(e) => setDestination(e.target.value)} spellCheck={false} className="mt-1.5 w-full rounded-xl border hairline bg-black/30 px-4 py-2.5 font-mono text-xs text-ivory outline-none focus:border-gold/60" />
-          <p className="mt-1 text-xs text-muted">Defaults to the demo merchant account.</p>
-          <button onClick={transfer} disabled={!ready || busy !== null} className="mt-4 w-full rounded-xl bg-gradient-to-r from-gold-bright to-gold px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+          <p className="mt-1 text-sm text-muted">Defaults to the merchant settlement account.</p>
+          <button onClick={transfer} disabled={!ready || busy !== null} className="mt-4 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
             {busy === "transfer" ? "Waiting for signature and confirmation…" : "Sign & send sponsored transfer"}
           </button>
         </Panel>
@@ -307,7 +355,7 @@ export function Playground() {
               ))}
             </div>
           </fieldset>
-          <button onClick={redeem} disabled={!ready || busy !== null} className="mt-4 w-full rounded-xl bg-gradient-to-r from-gold-bright to-gold px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+          <button onClick={redeem} disabled={!ready || busy !== null} className="mt-4 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
             {busy === "redeem" ? "Waiting for signature and confirmation…" : "Sign & open redemption"}
           </button>
         </Panel>
@@ -315,7 +363,7 @@ export function Playground() {
 
       <Panel eyebrow="Anti-bot" title="Transaction protection">
         <Turnstile ref={sponsorWidget} action="sponsor" onToken={(t) => setTokens((p) => ({ ...p, sponsor: t }))} />
-        <p className="mt-2 text-xs text-muted">Cloudflare Turnstile protects onboarding and fee sponsorship. Tokens are verified server-side and can be used once.</p>
+        <p className="mt-2 text-sm text-muted">Cloudflare Turnstile protects onboarding and fee sponsorship. Tokens are verified server-side and can be used once.</p>
       </Panel>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -334,7 +382,7 @@ export function Playground() {
                     <ExplorerLink href={explorer.tx(r.hash)}>Transaction {shortId(r.hash, 8, 6)}</ExplorerLink>
                     {r.feeBumpHash && r.feeBumpHash !== r.hash && <ExplorerLink href={explorer.tx(r.feeBumpHash)}>Fee-bump {shortId(r.feeBumpHash, 8, 6)}</ExplorerLink>}
                   </div>
-                  {r.note && <p className="mt-1 text-xs text-muted">{r.note}</p>}
+                  {r.note && <p className="mt-1 text-sm text-muted">{r.note}</p>}
                 </li>
               ))}
             </ul>
@@ -359,14 +407,14 @@ export function Playground() {
             <div className="space-y-4">
               <div>
                 <p className="font-display text-4xl font-semibold gold-text">{formatGrams(snapshot.fees.totalCollectedUg)} g</p>
-                <p className="text-xs text-muted">total fees collected</p>
+                <p className="text-sm text-muted">total fees collected</p>
               </div>
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 {snapshot.fees.buckets.map((b) => (
                   <div key={b.key} className="rounded-lg border hairline p-2 text-center">
-                    <p className="text-[11px] text-muted">{b.label}</p>
+                    <p className="whitespace-nowrap text-sm text-zinc-300">{b.label}</p>
                     <p className="font-display text-lg text-ivory">{b.shareBps / 100}%</p>
-                    <p className="font-mono text-[10px] text-gold-bright">{formatGrams(b.amountUg)}</p>
+                    <p className="font-mono text-xs text-gold-bright">{formatGrams(b.amountUg)}</p>
                   </div>
                 ))}
               </div>
@@ -395,7 +443,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border hairline px-2 py-2">
       <dd className="text-sm font-semibold text-ivory">{value}</dd>
-      <dt className="text-[10px] uppercase tracking-wider text-muted">{label}</dt>
+      <dt className="text-xs uppercase tracking-wider text-muted">{label}</dt>
     </div>
   );
 }

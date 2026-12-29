@@ -1,24 +1,37 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import {
+  Activity,
+  ArrowRight,
+  Boxes,
+  Coins,
+  FileCheck2,
+  Gauge,
+  Landmark,
+  Lock,
+  MapPin,
+  Receipt,
+  Scale,
+  ShieldCheck,
+  Split,
+  Vault,
+} from "lucide-react";
 import { explorer } from "@/lib/deployment";
 import { formatGrams, formatTimestamp, formatUsdE7, shortId } from "@/lib/format";
 import type { Snapshot } from "@/lib/snapshot-types";
-import { Badge, ExplorerLink, KeyValue, Panel } from "./ui";
+import { GradientASCII } from "./brand/GradientASCII";
+import "./brand/GradientASCII.css";
+import { FeeDonut, FEE_COLORS, OracleChart, SolvencyChart } from "./charts";
+import { BrandLogo } from "./site-chrome";
+import { Badge, ExplorerLink, KeyValue, Panel, Pill, Stat } from "./ui";
 
 const REFRESH_MS = 15_000;
 
-const FEE_COLORS: Record<string, string> = {
-  holders: "#f1d48a",
-  velocity: "#d4af5a",
-  producers: "#b8923f",
-  merchants: "#9a7830",
-  operations: "#6f5622",
-};
-
 function stepLabel(step: string): string {
-  return step.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return step.replace(/^demo_user_/, "holder_").replace(/demo/gi, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export function Dashboard() {
@@ -53,16 +66,19 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <Hero data={data} />
-      {error && <p className="rounded-lg border border-rose/30 bg-rose/10 px-4 py-3 text-sm text-rose">{error}</p>}
+      {error && <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</p>}
       {loading && !data && <SkeletonGrid />}
       {data && (
         <>
           <ReserveStats data={data} />
+          <div className="grid gap-6 lg:grid-cols-3">
+            <SolvencyPanel data={data} className="lg:col-span-2" />
+            <VaultCard data={data} />
+          </div>
           <div className="grid gap-6 lg:grid-cols-5">
             <PriceGuard data={data} className="lg:col-span-3" />
-            <VaultCard data={data} className="lg:col-span-2" />
+            <FeeSplit data={data} className="lg:col-span-2" />
           </div>
-          <FeeSplit data={data} />
           <EscrowLedger data={data} />
           <div className="grid gap-6 lg:grid-cols-2">
             <ContractsCard data={data} />
@@ -76,43 +92,73 @@ export function Dashboard() {
 
 function Hero({ data }: { data: Snapshot | null }) {
   return (
-    <section className="panel relative overflow-hidden p-6 sm:p-10">
-      <div className="grid-bg pointer-events-none absolute inset-0" />
-      <div className="relative grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
+    <section className="relative overflow-hidden rounded-2xl border border-gold/25 bg-[#080603]">
+      <GradientASCII
+        shape="horizon"
+        autoMorph
+        clickEffect="wave"
+        theme="dark"
+        scale={1.14}
+        softness={0.56}
+        flow={0.64}
+        density={0.92}
+        opacity={0.9}
+        flicker={0.14}
+        depth={0.26}
+        cellSize={14}
+        radius={0.15}
+        mouseInteraction
+        className="absolute inset-0 z-0 h-full w-full"
+      />
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#060402]/95 via-[#060402]/70 to-[#060402]/35" />
+      <div className="pointer-events-none relative z-10 grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.35fr_1fr] lg:items-center lg:p-10">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="green">● Live on-chain telemetry</Badge>
-            <Badge>{data?.network ?? "Stellar Testnet (Protocol 30)"}</Badge>
-            {data?.ledger && <Badge tone="neutral">Ledger #{data.ledger.toLocaleString("en-US")}</Badge>}
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-gold/35 bg-[#120d05]/80 backdrop-blur-md">
+              <BrandLogo size={28} />
+            </span>
+            <div>
+              <p className="text-base font-semibold tracking-tight text-[#fff4cc]">
+                Geo<span className="text-gold">Ledger</span>
+              </p>
+              <p className="font-mono text-xs uppercase tracking-widest text-gold/80">Institutional gold assets</p>
+            </div>
           </div>
-          <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
-            Institutional gold, <span className="gold-text">settled on Stellar.</span>
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <Pill tone="ok" dot>Live on-chain telemetry</Pill>
+            <Pill tone="gold">{data?.network ?? "Stellar Testnet (Protocol 30)"}</Pill>
+            {data?.ledger && <Pill tone="neutral">Ledger #{data.ledger.toLocaleString("en-US")}</Pill>}
+          </div>
+          <h1 className="mt-4 max-w-2xl text-3xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl">
+            From the vault to the <span className="gold-text">digital gram</span>, settled on Stellar.
           </h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
             GLG is a gram-denominated gold asset whose supply is capped by locked, RFID-traced bullion. Reserve governance,
             a multi-oracle price guard, programmable fee splits, and a timelocked redemption escrow all run as Soroban
             contracts you can inspect and transact with.
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/demo" className="rounded-full bg-gradient-to-r from-gold-bright to-gold px-6 py-3 text-sm font-semibold text-black transition hover:brightness-110">
-              Open the Judge Playground →
+          <div className="pointer-events-auto mt-7 flex flex-wrap gap-3">
+            <Link href="/demo" className="gold-gradient-btn inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-opacity hover:opacity-90">
+              Open the Gold Terminal
+              <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link href="/docs" className="rounded-full border border-gold/30 px-6 py-3 text-sm font-semibold text-gold-bright transition hover:bg-gold/10">
+            <Link href="/docs" className="inline-flex h-10 items-center rounded-full border border-gold/35 bg-black/30 px-5 text-sm font-medium text-[#fff4cc] backdrop-blur-md transition-colors hover:bg-gold/10">
               Protocol docs
             </Link>
           </div>
+          <p className="mt-4 text-sm text-white/80">Start in the Gold Terminal: connect a wallet, initialize your account with GLG, then sign a transfer or redemption in about a minute.</p>
         </div>
-        <div className="rounded-2xl border border-gold/20 bg-black/30 p-5">
-          <p className="text-[11px] uppercase tracking-[0.22em] text-gold">Try it in 10 seconds</p>
-          <ol className="mt-3 space-y-2.5 text-sm text-ivory/90">
+        <div className="rounded-2xl border border-gold/25 bg-[#0b0804]/75 p-5 backdrop-blur-md">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-gold">Try it in 10 seconds</p>
+          <ol className="mt-3 space-y-3 text-sm text-white/85">
             {[
-              "Create a Passkey demo wallet or connect Freighter, LOBSTR, xBull, or Albedo.",
+              "Create an Instant Passkey Account or connect Freighter, LOBSTR, xBull, or Albedo.",
               "Get onboarded: Friendbot XLM, GLG trustline, issuer authorization, 10 GLG.",
               "Send a sponsored P2P transfer and watch the 5-way fee split update.",
               "Open a redemption escrow for physical delivery or USDC settlement.",
             ].map((text, i) => (
               <li key={text} className="flex gap-3">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-gold/40 text-xs text-gold-bright">{i + 1}</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-gold/40 bg-gold/10 text-sm font-semibold text-gold">{i + 1}</span>
                 <span>{text}</span>
               </li>
             ))}
@@ -125,9 +171,9 @@ function Hero({ data }: { data: Snapshot | null }) {
 
 function SkeletonGrid() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true" aria-label="Loading protocol data">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" aria-busy="true" aria-label="Loading protocol data">
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="panel h-32 animate-pulse" />
+        <div key={i} className="h-32 animate-pulse rounded-xl border border-border bg-card" />
       ))}
     </div>
   );
@@ -135,51 +181,75 @@ function SkeletonGrid() {
 
 function ReserveStats({ data }: { data: Snapshot }) {
   const r = data.reserves;
-  const stats = [
-    { label: "Locked pure gold", value: formatGrams(r.lockedPureUg), unit: "g", hint: `${r.parcelCount} vaulted parcel · RFID traced` },
-    { label: "External PoR enforcement", value: formatGrams(r.externalAuditedPorUg, 0), unit: "g audited", hint: r.enforceExternalPor ? "Enforced on-chain" : "Not enforced" },
-    { label: "Circulating GLG", value: formatGrams(r.circulatingUg, 2), unit: "GLG", hint: r.paused ? "Protocol paused" : "Net supply minted on Stellar" },
-    { label: "Solvency ratio", value: r.solvencyRatio, unit: "", hint: "Locked pure gold ÷ circulating GLG" },
-  ];
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {stats.map((s) => (
-        <div key={s.label} className="panel p-5">
-          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted">{s.label}</p>
-          <p className="mt-3 font-display text-4xl font-semibold text-ivory">
-            <span className="gold-text">{s.value}</span>
-            {s.unit && <span className="ml-1.5 font-sans text-sm text-muted">{s.unit}</span>}
-          </p>
-          <p className="mt-2 text-xs text-muted">{s.hint}</p>
-        </div>
-      ))}
+    <div className="geo-stagger grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+      <Stat label="Locked pure gold" value={formatGrams(r.lockedPureUg)} unit="g" hint={`${r.parcelCount} vaulted parcel · RFID traced`} icon={Lock} />
+      <Stat label="External PoR enforcement" value={formatGrams(r.externalAuditedPorUg, 0)} unit="g audited" hint={r.enforceExternalPor ? "Enforced on-chain" : "Not enforced"} icon={FileCheck2} tone="info" />
+      <Stat label="Circulating GLG" value={formatGrams(r.circulatingUg, 2)} unit="GLG" hint={r.paused ? "Protocol paused" : "Net supply minted on Stellar"} icon={Coins} />
+      <Stat label="Solvency ratio" value={r.solvencyRatio} hint="Locked pure gold ÷ circulating GLG" icon={ShieldCheck} tone="ok" />
     </div>
+  );
+}
+
+function SolvencyPanel({ data, className }: { data: Snapshot; className?: string }) {
+  const r = data.reserves;
+  return (
+    <Panel
+      className={className}
+      icon={Scale}
+      title="Reserve solvency vs circulating supply"
+      description="Locked pure gold must always cover circulating GLG plus escrowed redemptions"
+      action={<Pill tone={r.paused ? "danger" : "ok"} icon={ShieldCheck}>{r.paused ? "Paused" : `Solvent · ${r.solvencyRatio}`}</Pill>}
+    >
+      <SolvencyChart lockedUg={r.lockedPureUg} circulatingUg={r.circulatingUg} auditedUg={r.externalAuditedPorUg} pendingEscrowUg={data.escrow.escrowBalanceUg} />
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
+        <Legend color="#d4af37" label="Locked pure gold" />
+        <Legend color="#8a7325" label="External PoR audit" />
+        <Legend color="#38bdf8" label="Circulating GLG" />
+        <Legend color="#a78bfa" label="GLG held in escrow" />
+      </div>
+    </Panel>
+  );
+}
+
+function Legend({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />
+      {label}
+    </span>
   );
 }
 
 function PriceGuard({ data, className }: { data: Snapshot; className?: string }) {
   const g = data.priceGuard;
+  const spread = g.quotes.length ? Math.max(...g.quotes.map((q) => Number(q.priceE7))) - Math.min(...g.quotes.map((q) => Number(q.priceE7))) : 0;
   return (
     <Panel
       className={className}
+      icon={Gauge}
       eyebrow="Multi-oracle price guard"
       title="XAU/USD Gold Price Guard"
-      action={<Badge tone={g.breakerTripped ? "red" : "green"}>{g.breakerTripped ? "Circuit breaker tripped" : "Circuit breaker armed · healthy"}</Badge>}
+      action={<Badge tone={g.breakerTripped ? "red" : "green"} dot>{g.breakerTripped ? "Circuit breaker tripped" : "Circuit breaker armed · healthy"}</Badge>}
     >
-      <div className="grid gap-6 sm:grid-cols-[auto_1fr] sm:items-center">
+      <div className="grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
         <div>
-          <p className="font-display text-5xl font-semibold gold-text">{formatUsdE7(g.medianPriceE7)}</p>
-          <p className="mt-1 text-xs text-muted">Guarded median · USD per troy ounce</p>
+          <p className="text-4xl font-bold tracking-tight gold-text tabular-nums">{formatUsdE7(g.medianPriceE7)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Guarded median · USD per troy ounce</p>
         </div>
-        <dl className="grid grid-cols-3 gap-3 text-center">
-          <Metric label="Live oracles" value={`${g.freshOracles}/${g.registeredOracles}`} />
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Metric label="Quorum" value={`${g.freshOracles}/${g.registeredOracles}`} />
           <Metric label="Deviation" value={`${g.observedDeviationBps} bps`} />
           <Metric label="Max allowed" value={`${g.maxDeviationBps} bps`} />
+          <Metric label="Spread" value={`$${(spread / 1e7).toFixed(2)}`} />
         </dl>
       </div>
-      <div className="mt-5 overflow-hidden rounded-xl border hairline">
+      <div className="mt-4">
+        <OracleChart quotes={g.quotes} medianE7={g.medianPriceE7} maxDeviationBps={g.maxDeviationBps} />
+      </div>
+      <div className="mt-3 overflow-hidden rounded-xl border border-border/80">
         <table className="w-full text-sm">
-          <thead className="bg-white/[0.03] text-left text-[11px] uppercase tracking-wider text-muted">
+          <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-4 py-2 font-medium">Oracle</th>
               <th className="px-4 py-2 text-right font-medium">Quote</th>
@@ -188,19 +258,19 @@ function PriceGuard({ data, className }: { data: Snapshot; className?: string })
           </thead>
           <tbody>
             {g.quotes.map((q, i) => (
-              <tr key={q.oracle} className="border-t hairline">
+              <tr key={q.oracle} className="border-t border-border/60">
                 <td className="px-4 py-2.5">
-                  <span className="mr-2 text-muted">#{i + 1}</span>
+                  <span className="mr-2 text-muted-foreground">#{i + 1}</span>
                   <ExplorerLink href={explorer.account(q.oracle)}>{shortId(q.oracle)}</ExplorerLink>
                 </td>
-                <td className="px-4 py-2.5 text-right font-mono text-ivory">{formatUsdE7(q.priceE7)}</td>
-                <td className="hidden px-4 py-2.5 text-right text-xs text-muted sm:table-cell">{formatTimestamp(q.observedAt)}</td>
+                <td className="px-4 py-2.5 text-right font-mono text-foreground">{formatUsdE7(q.priceE7)}</td>
+                <td className="hidden px-4 py-2.5 text-right text-xs text-muted-foreground sm:table-cell">{formatTimestamp(q.observedAt)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted">
+      <p className="mt-3 text-sm text-muted-foreground">
         State: {g.state}. Minting and new redemptions halt if quotes lose quorum, go stale, or diverge beyond {g.maxDeviationBps} bps.
       </p>
     </Panel>
@@ -209,9 +279,9 @@ function PriceGuard({ data, className }: { data: Snapshot; className?: string })
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border hairline bg-white/[0.02] px-3 py-3">
-      <dd className="font-display text-2xl font-semibold text-ivory">{value}</dd>
-      <dt className="mt-0.5 text-[11px] uppercase tracking-wider text-muted">{label}</dt>
+    <div className="rounded-xl border border-border/80 bg-background/40 px-3 py-2.5 text-center">
+      <dd className="text-lg font-bold text-foreground tabular-nums">{value}</dd>
+      <dt className="mt-0.5 text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
     </div>
   );
 }
@@ -220,23 +290,38 @@ function VaultCard({ data, className }: { data: Snapshot; className?: string }) 
   const v = data.vault;
   const fineness = (v.finenessPer10k / 10).toFixed(1);
   return (
-    <Panel className={className} eyebrow="Custody" title="Vault Custody & Traceability" action={<Badge tone="green">{v.state}</Badge>}>
-      <div className="flex items-center gap-4 rounded-xl border border-gold/20 bg-gradient-to-br from-gold/10 to-transparent p-4">
-        <div className="grid h-16 w-24 shrink-0 place-items-center rounded-md border border-gold/40 bg-gradient-to-br from-gold-bright via-gold to-gold-deep text-center font-display text-xs font-bold leading-tight text-black shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]">
-          FINE GOLD
-          <br />
-          {fineness}‰
-        </div>
-        <div>
-          <p className="font-display text-3xl font-semibold gold-text">{formatGrams(v.pureUg)} g</p>
-          <p className="text-xs text-muted">Pure gold · gross {formatGrams(v.grossUg)} g at {fineness}‰</p>
+    <Panel className={className} icon={Vault} eyebrow="Custody" title="Vault Custody & Traceability" action={<Badge tone="green">{v.state}</Badge>}>
+      <div className="relative overflow-hidden rounded-xl border border-gold/25">
+        <Image src="/london-gold-vault-secure-storage-bars.jpg" alt="Gold bars secured in a vault" width={800} height={450} unoptimized className="h-36 w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#060402]/95 via-[#060402]/40 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
+          <div>
+            <p className="text-2xl font-bold gold-text tabular-nums">{formatGrams(v.pureUg)} g</p>
+            <p className="text-sm text-white/85">Pure gold · gross {formatGrams(v.grossUg)} g at {fineness}‰</p>
+          </div>
+          <span className="rounded-md border border-gold/40 bg-black/50 px-2 py-1 font-mono text-xs font-semibold text-gold backdrop-blur">
+            FINENESS {fineness}‰
+          </span>
         </div>
       </div>
-      <dl className="mt-4">
+
+      <ol className="mt-4 grid grid-cols-5 gap-1" aria-label="Parcel lifecycle">
+        {["Scanned", "Assigned", "Locked", "In redemption", "Delivered"].map((s) => {
+          const active = s === "Locked";
+          return (
+            <li key={s} className="flex flex-col items-center gap-1.5 text-center">
+              <span className={`h-1.5 w-full rounded-full ${active ? "bg-gold" : s === "Scanned" || s === "Assigned" ? "bg-gold/40" : "bg-secondary"}`} />
+              <span className={`text-xs leading-tight ${active ? "font-semibold text-gold" : "text-muted-foreground"}`}>{s}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <dl className="mt-3">
         <KeyValue label="RFID hash"><span className="font-mono text-xs" title={v.rfidHash}>{shortId(v.rfidHash, 10, 8)}</span></KeyValue>
         <KeyValue label="Vault ID"><span className="font-mono text-xs" title={v.vaultId}>{shortId(v.vaultId, 10, 8)}</span></KeyValue>
         <KeyValue label="Evidence SHA-256"><span className="font-mono text-xs" title={v.evidenceSha256}>{shortId(v.evidenceSha256, 10, 8)}</span></KeyValue>
-        <KeyValue label={`${v.traceability.jurisdiction} traceability root`}>
+        <KeyValue label={<span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-gold" />Vault traceability root</span>}>
           <span className="font-mono text-xs" title={v.traceability.merkleRoot ?? ""}>{v.traceability.merkleRoot ? shortId(v.traceability.merkleRoot, 10, 8) : "—"}</span>
         </KeyValue>
         <KeyValue label="Daily root anchor">
@@ -247,40 +332,37 @@ function VaultCard({ data, className }: { data: Snapshot; className?: string }) 
   );
 }
 
-function FeeSplit({ data }: { data: Snapshot }) {
+function FeeSplit({ data, className }: { data: Snapshot; className?: string }) {
   const total = BigInt(data.fees.totalCollectedUg);
   return (
     <Panel
+      className={className}
+      icon={Split}
       eyebrow="Programmable economics"
       title="5-Way Programmable Fee Pool"
-      action={<Badge>P2P transfer fee {(data.fees.transferFeeBps / 100).toFixed(2)}%</Badge>}
+      action={<Badge>P2P fee {(data.fees.transferFeeBps / 100).toFixed(2)}%</Badge>}
     >
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
-        <div className="lg:w-64">
-          <p className="font-display text-5xl font-semibold gold-text">{formatGrams(total)}</p>
-          <p className="mt-1 text-xs text-muted">grams collected in the fee pool · updates live after each transfer</p>
-        </div>
-        <div className="flex-1">
-          <div className="flex h-4 w-full overflow-hidden rounded-full border hairline" role="img" aria-label="Fee split proportions">
-            {data.fees.buckets.map((b) => (
-              <div key={b.key} style={{ width: `${b.shareBps / 100}%`, background: FEE_COLORS[b.key] }} title={`${b.label} ${b.shareBps / 100}%`} />
-            ))}
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-5">
-            {data.fees.buckets.map((b) => (
-              <div key={b.key} className="rounded-xl border hairline bg-white/[0.02] p-3">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: FEE_COLORS[b.key] }} />
-                  <span className="text-xs text-muted">{b.label}</span>
-                </div>
-                <p className="mt-2 font-display text-2xl font-semibold text-ivory">{b.shareBps / 100}%</p>
-                <p className="font-mono text-xs text-gold-bright">{formatGrams(b.amountUg)} g</p>
-              </div>
-            ))}
-          </div>
-        </div>
+      <FeeDonut buckets={data.fees.buckets} totalLabel={formatGrams(total)} />
+      <div className="mt-2 flex h-3 w-full overflow-hidden rounded-full border border-border/80" role="img" aria-label="Fee split proportions">
+        {data.fees.buckets.map((b) => (
+          <div key={b.key} style={{ width: `${b.shareBps / 100}%`, background: FEE_COLORS[b.key] }} title={`${b.label} ${b.shareBps / 100}%`} />
+        ))}
       </div>
-      <p className="mt-4 text-xs text-muted">
+      <ul className="mt-4 space-y-2">
+        {data.fees.buckets.map((b) => (
+          <li key={b.key} className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background/40 px-3 py-2 text-sm">
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: FEE_COLORS[b.key] }} />
+              {b.label}
+            </span>
+            <span className="flex items-center gap-3">
+              <span className="font-semibold text-foreground tabular-nums">{b.shareBps / 100}%</span>
+              <span className="w-24 text-right font-mono text-xs text-gold">{formatGrams(b.amountUg)} g</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-sm text-muted-foreground">
         Read from <ExplorerLink href={explorer.contract(data.contracts.glgSacController)}>GlgSacController</ExplorerLink> · fee pool account{" "}
         <ExplorerLink href={explorer.account(data.accounts.fee_pool)}>{shortId(data.accounts.fee_pool)}</ExplorerLink> holds {data.balances.fee_pool} GLG.
       </p>
@@ -292,8 +374,10 @@ function EscrowLedger({ data }: { data: Snapshot }) {
   const e = data.escrow;
   return (
     <Panel
+      icon={Landmark}
       eyebrow="Redemption"
       title="Live Redemption Escrow Ledger"
+      description={`${formatGrams(e.escrowBalanceUg)} g currently locked in escrow · ${formatGrams(e.fulfilledUg)} g fulfilled`}
       action={
         <div className="flex flex-wrap gap-2">
           <Badge tone="blue">{e.pendingCount} open</Badge>
@@ -302,9 +386,9 @@ function EscrowLedger({ data }: { data: Snapshot }) {
         </div>
       }
     >
-      <div className="overflow-x-auto rounded-xl border hairline">
+      <div className="overflow-x-auto rounded-xl border border-border/80">
         <table className="w-full min-w-[720px] text-sm">
-          <thead className="bg-white/[0.03] text-left text-[11px] uppercase tracking-wider text-muted">
+          <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-4 py-2 font-medium">ID</th>
               <th className="px-4 py-2 font-medium">Holder</th>
@@ -317,25 +401,21 @@ function EscrowLedger({ data }: { data: Snapshot }) {
           </thead>
           <tbody>
             {e.redemptions.map((r) => (
-              <tr key={r.id} className="border-t hairline">
-                <td className="px-4 py-2.5 font-mono text-gold-bright">#{r.id}</td>
+              <tr key={r.id} className="border-t border-border/60">
+                <td className="px-4 py-2.5 font-mono text-gold">#{r.id}</td>
                 <td className="px-4 py-2.5"><ExplorerLink href={explorer.account(r.user)}>{shortId(r.user)}</ExplorerLink></td>
                 <td className="px-4 py-2.5 text-right font-mono">{formatGrams(r.amountUg, 3)} g</td>
                 <td className="px-4 py-2.5">{r.settlement}</td>
                 <td className="px-4 py-2.5">
                   <Badge tone={r.status === "Fulfilled" ? "green" : r.status === "Pending" ? "blue" : "neutral"}>{r.status === "Pending" ? "Open" : r.status}</Badge>
                 </td>
-                <td className="px-4 py-2.5 text-xs text-muted">{formatTimestamp(r.requestedAt)}</td>
-                <td className="px-4 py-2.5 font-mono text-xs text-muted">{r.receiptHash ? shortId(r.receiptHash, 8, 6) : "—"}</td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatTimestamp(r.requestedAt)}</td>
+                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.receiptHash ? shortId(r.receiptHash, 8, 6) : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted">
-        Escrowed now: {formatGrams(e.escrowBalanceUg, 3)} g. Holders reclaim 100% of escrowed GLG if the vault operator does not fulfill before the timelock expires.
-        New redemptions opened in the <Link href="/demo" className="text-gold-bright hover:underline">Judge Playground</Link> appear here.
-      </p>
     </Panel>
   );
 }
@@ -348,20 +428,20 @@ function ContractsCard({ data }: { data: Snapshot }) {
     { name: "GLG Stellar Asset Contract", id: data.contracts.glgSac, hash: "" },
   ];
   return (
-    <Panel eyebrow="Deployments" title="Contracts on Stellar Testnet">
-      <ul className="space-y-3">
+    <Panel icon={Boxes} eyebrow="Deployments" title="Contracts on Stellar Testnet">
+      <ul className="space-y-2.5">
         {rows.map((row) => (
-          <li key={row.id} className="rounded-xl border hairline bg-white/[0.02] p-3">
+          <li key={row.id} className="rounded-xl border border-border/80 bg-background/40 p-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm text-ivory">{row.name}</span>
+              <span className="text-sm font-medium text-foreground">{row.name}</span>
               <ExplorerLink href={explorer.contract(row.id)}>{shortId(row.id, 8, 6)}</ExplorerLink>
             </div>
-            {row.hash && <p className="mt-1 truncate font-mono text-[11px] text-muted">WASM {row.hash}</p>}
+            {row.hash && <p className="mt-1 truncate font-mono text-xs text-muted-foreground">WASM {row.hash}</p>}
           </li>
         ))}
-        <li className="rounded-xl border hairline bg-white/[0.02] p-3">
+        <li className="rounded-xl border border-border/80 bg-background/40 p-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-ivory">GLG issuer · AUTH_REQUIRED</span>
+            <span className="text-sm font-medium text-foreground">GLG issuer · AUTH_REQUIRED</span>
             <ExplorerLink href={explorer.account(data.issuer)}>{shortId(data.issuer, 8, 6)}</ExplorerLink>
           </div>
         </li>
@@ -373,11 +453,11 @@ function ContractsCard({ data }: { data: Snapshot }) {
 function TransactionsCard({ data }: { data: Snapshot }) {
   const recent = [...data.transactions].reverse();
   return (
-    <Panel eyebrow="Verification" title="On-chain Transaction Log">
-      <ul className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
+    <Panel icon={Receipt} eyebrow="Verification" title="On-chain Transaction Log" action={<Pill tone="neutral" icon={Activity}>{recent.length} transactions</Pill>}>
+      <ul className="scrollbar-thin max-h-[420px] space-y-1 overflow-y-auto pr-1">
         {recent.map((t) => (
-          <li key={t.hash} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.03]">
-            <span className="truncate text-sm text-ivory/90">{stepLabel(t.step)}</span>
+          <li key={t.hash} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-secondary/60">
+            <span className="truncate text-sm text-foreground/90">{stepLabel(t.step)}</span>
             <ExplorerLink href={explorer.tx(t.hash)}>{shortId(t.hash, 8, 6)}</ExplorerLink>
           </li>
         ))}

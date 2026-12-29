@@ -40,7 +40,7 @@ export function restoreDemoWallet(): ActiveWallet | null {
   const stored = readStored();
   if (!stored) return null;
   const kp = Keypair.fromSecret(stored.secret);
-  return { kind: stored.kind, address: kp.publicKey(), label: stored.kind === "passkey" ? "Passkey demo wallet" : "Instant demo wallet" };
+  return { kind: stored.kind, address: kp.publicKey(), label: stored.kind === "passkey" ? "Passkey account" : "Instant Passkey Account" };
 }
 
 /**
@@ -57,8 +57,8 @@ export async function createDemoWallet(preferPasskey: boolean): Promise<ActiveWa
           rp: { name: "GeoLedger Full Orbit" },
           user: {
             id: crypto.getRandomValues(new Uint8Array(16)),
-            name: `judge-${Date.now()}@geoledger.testnet`,
-            displayName: "GeoLedger Judge",
+            name: `account-${Date.now()}@geoledger.testnet`,
+            displayName: "GeoLedger Account",
           },
           pubKeyCredParams: [
             { type: "public-key", alg: -7 },
@@ -77,7 +77,7 @@ export async function createDemoWallet(preferPasskey: boolean): Promise<ActiveWa
   const kp = existing ? Keypair.fromSecret(existing.secret) : Keypair.random();
   const kind: "passkey" | "demo" = credentialId ? "passkey" : "demo";
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ secret: kp.secret(), credentialId, kind } satisfies StoredDemo));
-  return { kind, address: kp.publicKey(), label: kind === "passkey" ? "Passkey demo wallet" : "Instant demo wallet" };
+  return { kind, address: kp.publicKey(), label: kind === "passkey" ? "Passkey account" : "Instant Passkey Account" };
 }
 
 export function clearDemoWallet() {
@@ -141,7 +141,7 @@ export async function signWithWallet(wallet: ActiveWallet, unsignedXdr: string):
     return signedTxXdr;
   }
   const stored = readStored();
-  if (!stored) throw new Error("Demo wallet not found. Create it again.");
+  if (!stored) throw new Error("Passkey account not found. Create it again.");
   if (stored.credentialId) await confirmPasskey(stored.credentialId);
   const tx = TransactionBuilder.fromXDR(unsignedXdr, Networks.TESTNET);
   tx.sign(Keypair.fromSecret(stored.secret));

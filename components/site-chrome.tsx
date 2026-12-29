@@ -1,61 +1,110 @@
+"use client";
+
+import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
+import { GithubIcon } from "@/components/brand/GithubIcon";
 import { REPO_URL } from "@/lib/deployment";
 
 const nav = [
   { href: "/", label: "Dashboard" },
-  { href: "/demo", label: "Judge Playground" },
+  { href: "/demo", label: "Gold Terminal" },
   { href: "/docs", label: "Protocol Docs" },
 ];
 
-export function SiteHeader() {
+export function BrandLogo({ size = 36, className = "" }: { size?: number; className?: string }) {
   return (
-    <header className="sticky top-0 z-40 border-b hairline bg-obsidian/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-3" aria-label="GeoLedger Full Orbit home">
-          <span className="grid h-9 w-9 place-items-center rounded-lg border border-gold/40 bg-gradient-to-br from-gold/30 to-gold-deep/10 font-display text-lg font-bold text-gold-bright">
-            G
-          </span>
-          <span className="leading-tight">
-            <span className="block font-display text-xl font-semibold tracking-wide text-ivory">GeoLedger</span>
-            <span className="block text-[10px] uppercase tracking-[0.28em] text-gold">Full Orbit</span>
+    <Image
+      src="/Imagotipo_dorado.svg"
+      alt="GeoLedger"
+      width={size}
+      height={size}
+      priority
+      unoptimized
+      className={`object-contain ${className}`}
+      style={{ width: "auto", height: size }}
+    />
+  );
+}
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  return (
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+      <div className="mx-auto grid h-14 w-full max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:h-[4.5rem] md:px-6 lg:flex lg:justify-between">
+        <div className="lg:hidden" />
+        <Link href="/" className="flex shrink-0 items-center justify-center gap-2.5" aria-label="GeoLedger Full Orbit home">
+          <BrandLogo size={36} className="md:!h-10" />
+          <span className="flex flex-col leading-none">
+            <span className="text-base font-semibold tracking-tight text-foreground lg:text-lg">
+              Geo<span className="text-gold">Ledger</span>
+            </span>
+            <span className="mt-1 font-mono text-xs uppercase tracking-[0.22em] text-gold/80">Full Orbit · Stellar</span>
           </span>
         </Link>
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-          {nav.map((item) => (
-            <Link key={item.href} href={item.href} className="rounded-full px-4 py-2 text-sm text-muted transition hover:bg-white/5 hover:text-ivory">
-              {item.label}
-            </Link>
-          ))}
+
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+          {nav.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`relative rounded-full px-3.5 py-2 text-sm transition-colors ${
+                  active ? "border border-gold/35 bg-gold/10 font-semibold text-foreground" : "border border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
-        <div className="flex items-center gap-3">
-          <span className="hidden items-center gap-2 rounded-full border border-emerald/30 bg-emerald/10 px-3 py-1 text-xs text-emerald sm:inline-flex">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald" />
-            Stellar Testnet (Protocol 30)
+
+        <div className="flex items-center justify-end gap-2 md:gap-3">
+          <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-sm font-medium text-emerald-400 sm:inline-flex">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+            Stellar Testnet · Protocol 30
           </span>
-          <Link href="/demo" className="rounded-full bg-gradient-to-r from-gold-bright to-gold px-4 py-2 text-sm font-semibold text-black shadow-[0_0_30px_-8px_rgba(212,175,90,0.8)] transition hover:brightness-110">
-            Launch demo
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Source on GitHub"
+            className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:border-gold/40 hover:text-foreground md:flex"
+          >
+            <GithubIcon className="h-4 w-4" />
+          </a>
+          <Link
+            href="/demo"
+            className="gold-gradient-btn inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-xs font-semibold transition-opacity hover:opacity-90 sm:px-4 sm:text-sm"
+          >
+            Open Terminal
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       </div>
-      <nav className="flex items-center justify-center gap-1 border-t hairline px-4 py-2 md:hidden" aria-label="Primary mobile">
-        {nav.map((item) => (
-          <Link key={item.href} href={item.href} className="rounded-full px-3 py-1.5 text-xs text-muted hover:text-ivory">
-            {item.label}
-          </Link>
-        ))}
-      </nav>
     </header>
   );
 }
 
 export function SiteFooter() {
   return (
-    <footer className="border-t hairline">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <p>GeoLedger Full Orbit · Built for Stellar Hacks: Full Orbit · Stellar Testnet (Protocol 30)</p>
+    <footer className="border-t border-border/60">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between md:px-6">
+        <div className="flex items-center gap-3">
+          <BrandLogo size={28} />
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              Geo<span className="text-gold">Ledger</span> <span className="font-normal text-muted-foreground">Full Orbit</span>
+            </p>
+            <p>Institutional gold RWA · Stellar Testnet (Protocol 30)</p>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-4">
           <a className="hover:text-gold" href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
-          <a className="hover:text-gold" href="/.well-known/stellar.toml">stellar.toml</a>
+          <Link className="hover:text-gold" href="/docs#stellar-toml">stellar.toml</Link>
           <a className="hover:text-gold" href="/api/health">API health</a>
           <Link className="hover:text-gold" href="/docs">Docs</Link>
         </div>
