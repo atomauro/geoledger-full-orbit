@@ -21,6 +21,20 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: contracts
+      # soroban-sdk 30 requires stellar-cli 30+ to produce contract WASM.
+      - name: Install Stellar CLI
+        working-directory: .
+        env:
+          STELLAR_CLI_VERSION: 30.0.1
+          STELLAR_CLI_SHA256: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
+        run: |
+          archive="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "/tmp/${archive}" \
+            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${archive}"
+          echo "${STELLAR_CLI_SHA256}  /tmp/${archive}" | sha256sum -c -
+          tar -xzf "/tmp/${archive}" -C /tmp stellar
+          sudo install -m 0755 /tmp/stellar /usr/local/bin/stellar
+          stellar --version
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -28,7 +42,7 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
       - name: Build WASM
-        run: cargo build --target wasm32v1-none --release --locked
+        run: stellar contract build --locked
 
   frontend:
     name: Frontend
