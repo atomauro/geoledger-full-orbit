@@ -194,3 +194,37 @@ Liveness summary: faults fail closed for issuance and new redemptions, while exi
 ### 18-point status after the composability upgrade
 
 The upgrade adds read-only views, an admin-gated cap setter, and an admin-gated pause. It adds no new public write surface to the web application, no new secrets, and no new external inputs. The snapshot API reads the three new views through the same simulation path and cache, and the client validator now checks the `health` and `mintRateLimit` objects. All 18 points keep their previous status: 14 Pass, 4 N/A, 0 open vulnerabilities.
+
+## Deep Line-by-Line Contract & Live Testnet Audit (Pass 2)
+
+Date: December 29, 2026
+Frameworks: Stellar/Soroban Security Guide, OpenZeppelin Smart Contract Audit Checklist, Pashov Audit Group Checklist, and Cyfrin Updraft Security Review Checklist.
+Scope: Every line of `contracts/reserve-governor/src/lib.rs` (1,311 LOC), `contracts/glg-sac-controller/src/lib.rs` (1,645 LOC), and `contracts/redemption-escrow/src/lib.rs` (541 LOC), plus all 67 deployed Stellar Testnet transactions and live accounting invariants.
+
+### Findings & Remediation Summary
+
+| ID | Severity | Contract / Location | Finding | Status |
+| --- | --- | --- | --- | --- |
+| H-1 | High | `GlgSacController` (`finalize_redemption_burn`, `cancel_redemption_escrow`, `record_escrow_settlement`, `redeem_burn`, `clawback_and_burn`) | `i128::checked_sub` on signed integers returns `Some(negative)` rather than `None` when `amount_ug > balance`. A mistaken relayer or compliance officer call could push a user's controller-escrow balance negative and spend or burn another user's escrowed GLG. | **Fixed in source** with explicit `< amount_ug` guards before every `checked_sub` and covered by `test_signed_sub_underflow_blocked_on_escrow_and_settlement`. Live Testnet is unaffected: `GlgSacController` holds `0 GLG` (all live redemptions use `RedemptionEscrow`). |
+| M-1 | Medium | `ReserveGovernor` (`remove_oracle`) | `submit_oracle_price` stores `DataKey::OracleQuote(oracle)` in `persistent()` storage, but `remove_oracle` called `env.storage().instance().remove(...)` (wrong tier), leaving stale quotes orphaned in persistent storage if an oracle were re-registered. | **Fixed in source** (`persistent().remove(...)`) and covered by `test_remove_oracle_clears_persistent_quote`. Live Testnet is unaffected (no oracle has been removed/re-registered). |
+| L-1 | Low | `GlgSacController` (`set_daily_mint_cap`, `set_ramp_config`, `set_daily_card_limit`) | Input validation ran before `admin.require_auth()` (no state mutated, so not exploitable). | **Hardened in source**: `require_auth()` now executes before input validation. |
+| L-2 | Low | `RedemptionEscrow` (`__constructor`) | Constructor accepts any non-zero `timelock_secs` without checking `MIN_TIMELOCK_SECS..=MAX_TIMELOCK_SECS` (enforced in `set_timelock`). | Documented; live Testnet initialized with `604_800 s` (7 days). |
+| L-3 | Low | `RedemptionEscrow` (`request_redemption`) | `UserRedemptions(user)` is a per-user `Vec<u64>` in persistent storage (bounded reads via `MAX_PAGE_SIZE = 50`, unbounded writes per individual user). | Documented; per-user scope cannot DoS other holders or global stats. |
+| L-4 | Low | `RedemptionEscrow` (`fulfill_redemption`, `cancel_expired_redemption`) | State status update occurs after the SAC token call and uses `stats.pending_ug -= amount_ug`. Soroban's host VM prohibits contract reentrancy (`ContractError::Reentry`) and release builds enable `overflow-checks = true`. | Documented; non-exploitable under Soroban execution rules. |
+| I-1 | Informational | `ReserveGovernor` (`compute_guard`) | `status.observed_deviation_bps = deviation as u32` could truncate on extreme spread values (breaker comparison still uses full `i128`). | **Hardened in source** with saturating clamp `deviation.min(u32::MAX as i128) as u32`. |
+| I-2 | Informational | `GlgSacController` (`set_paused`, `emergency_pause`) | Both entry points toggle the same `DataKey::Paused` flag (direct SAC transfers remain live). | Documented as intentional ABI alias. |
+
+### Live Stellar Testnet Verification (67/67 Transactions & Exact Invariants)
+
+- **Transactions:** All **67 unique transaction hashes** referenced across `contracts/deployments/testnet.json`, `README.md`, and the DoraHacks submission draft returned `successful: true` on Horizon Testnet (**0 failed, 0 404**).
+- **On-chain WASM verification:** `stellar contract fetch` SHA-256 hashes for `ReserveGovernor` (`4cec950b…`), `GlgSacController` (`be42c061…`), and `RedemptionEscrow` (`016bfd9b…`) matched `contracts/deployments/testnet.json` byte-for-byte prior to the H-1/M-1 source patch. Post-patch local builds produce `e1761440…` (`ReserveGovernor`) and `f6a0aed2…` (`GlgSacController`), with `RedemptionEscrow` unchanged (`016bfd9b…`).
+- **Exact GLG supply invariant:**
+  - Classic GLG trustline holders (8 authorized accounts: `treasury` `359.70`, `demo_user` `62.97`, `demo_merchant` `6.00`, `fee_pool` `0.33`, 4 onboarded holders `40.00`): **`469.0000000 GLG`**.
+  - `RedemptionEscrow` SAC balance (4 open redemptions #2–#5: `5 + 2 + 2 + 2`): **`11.0000000 GLG`**.
+  - `GlgSacController` SAC balance: **`0.0000000 GLG`**.
+  - **Total on-chain balance:** `469.00 + 11.00 = 480.0000000 GLG` === `GlgSacController.get_supply_state().circulating_ug = 480_000_000` (**0 stroop drift**).
+- **Health, Solvency & Compliance Flags:**
+  - `ReserveGovernor.get_protocol_health()`: `healthy: true`, `can_mint: true`, `can_redeem: true`, `breaker_tripped: false`, `por_fresh: true`, `locked_pure_ug: 999_999_990`, `external_por_ug: 1_000_000_000`, `solvency: 208.33%`.
+  - `GLG` Issuer (`GA4JGX…KCCK`): `auth_required: true`, `auth_revocable: true`, `auth_clawback_enabled: true`, `home_domain: "orbit-geoledger.atomauro.com"`.
+  - `GLG SAC.admin()`: `CBV7BJPXLFTD2IKEHEUTDTJ2SG24ZVCOQ37LYT4552SCSWQX7EL7UI2J` (`GlgSacController`).
+- **Post-patch verification:** `cargo fmt --all --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (**40/40 passed**), and `stellar contract build --locked` all pass cleanly.

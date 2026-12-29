@@ -353,3 +353,31 @@ fn test_boundary_validation_zero_hashes_duplicates_and_conservation_matrix() {
         Err(Ok(Error::ReserveInvariantBreached))
     );
 }
+
+#[test]
+fn test_remove_oracle_clears_persistent_quote() {
+    let env = Env::default();
+    env.ledger().with_mut(|li| {
+        li.timestamp = 1_700_000_500;
+    });
+    let (_id, client, _admin, _operator, _custodian, _governor, _auditor) = setup_governor(&env);
+    env.mock_all_auths();
+
+    let base_quotes = client.get_oracle_quotes().len();
+    let o1 = Address::generate(&env);
+    client.register_oracle(&o1);
+    client.submit_oracle_price(&o1, &26_500_000_000, &1_700_000_500);
+    assert_eq!(client.get_oracle_quotes().len(), base_quotes + 1);
+
+    // Removing o1 must erase its persistent OracleQuote entry.
+    client.remove_oracle(&o1);
+    assert_eq!(client.get_oracle_quotes().len(), base_quotes);
+
+    // Re-registering o1 must NOT resurrect the deleted quote.
+    client.register_oracle(&o1);
+    assert_eq!(client.get_oracle_quotes().len(), base_quotes);
+
+    // o1 can submit a fresh quote with an earlier observed_at than the erased quote.
+    client.submit_oracle_price(&o1, &26_510_000_000, &1_700_000_400);
+    assert_eq!(client.get_oracle_quotes().len(), base_quotes + 1);
+}

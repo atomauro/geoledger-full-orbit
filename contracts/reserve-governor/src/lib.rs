@@ -907,7 +907,7 @@ impl ReserveGovernor {
         }
         env.storage().instance().set(&DataKey::Oracles, &next);
         env.storage()
-            .instance()
+            .persistent()
             .remove(&DataKey::OracleQuote(oracle.clone()));
         Self::extend_instance_ttl(&env);
         OracleRemoved { oracle }.publish(&env);
@@ -1266,7 +1266,7 @@ impl ReserveGovernor {
         let hi = sorted.get(n - 1).unwrap();
         let spread = hi.checked_sub(lo).ok_or(Error::Underflow)?;
         let deviation = spread.checked_mul(10_000).ok_or(Error::Overflow)? / median;
-        status.observed_deviation_bps = deviation as u32;
+        status.observed_deviation_bps = deviation.min(u32::MAX as i128) as u32;
         if deviation > max_dev as i128 {
             status.state = GuardState::Diverged;
             status.breaker_tripped = true;

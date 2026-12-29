@@ -356,11 +356,11 @@ impl GlgSacController {
         ramp_fee_bps: u32,
         transfer_fee_bps: u32,
     ) -> Result<(), Error> {
+        let admin = Self::require_admin(&env)?;
+        admin.require_auth();
         if ramp_fee_bps > 200 || transfer_fee_bps > 200 {
             return Err(Error::InvalidFeeRate);
         }
-        let admin = Self::require_admin(&env)?;
-        admin.require_auth();
         env.storage()
             .instance()
             .set(&DataKey::RampSettler, &settler);
@@ -402,11 +402,11 @@ impl GlgSacController {
 
     /// Sets the maximum GLG (micrograms) mintable within each 24h window.
     pub fn set_daily_mint_cap(env: Env, new_cap_ug: i128) -> Result<(), Error> {
+        let admin = Self::require_admin(&env)?;
+        admin.require_auth();
         if new_cap_ug <= 0 || new_cap_ug > MAX_ALLOCATION_CAP_UG {
             return Err(Error::InvalidMintCap);
         }
-        let admin = Self::require_admin(&env)?;
-        admin.require_auth();
         let mut limit = Self::load_mint_rate_limit(&env);
         limit.max_daily_mint_ug = new_cap_ug;
         env.storage()
@@ -449,11 +449,11 @@ impl GlgSacController {
     }
 
     pub fn set_daily_card_limit(env: Env, limit_ug: i128) -> Result<(), Error> {
+        let admin = Self::require_admin(&env)?;
+        admin.require_auth();
         if limit_ug <= 0 || limit_ug > 100_000_000_000 {
             return Err(Error::InvalidAmount);
         }
-        let admin = Self::require_admin(&env)?;
-        admin.require_auth();
         env.storage()
             .instance()
             .set(&DataKey::DailyCardLimitUg, &limit_ug);
@@ -780,16 +780,25 @@ impl GlgSacController {
 
         let escrow_key = DataKey::RedemptionEscrowUg(user.clone());
         let current_escrow: i128 = env.storage().persistent().get(&escrow_key).unwrap_or(0);
+        if current_escrow < amount_ug {
+            return Err(Error::InsufficientEscrow);
+        }
         let next_escrow = current_escrow
             .checked_sub(amount_ug)
             .ok_or(Error::InsufficientEscrow)?;
 
         let total_escrowed = Self::total_escrowed_ug(&env);
+        if total_escrowed < amount_ug {
+            return Err(Error::Underflow);
+        }
         let next_total_escrowed = total_escrowed
             .checked_sub(amount_ug)
             .ok_or(Error::Underflow)?;
 
         let circulating = Self::circulating_ug(&env);
+        if circulating < amount_ug {
+            return Err(Error::Underflow);
+        }
         let next_circulating = circulating.checked_sub(amount_ug).ok_or(Error::Underflow)?;
         let sac_addr = Self::require_sac_address(&env)?;
 
@@ -848,10 +857,16 @@ impl GlgSacController {
         let stroops = Self::ug_to_stroops(amount_ug)?;
         let escrow_key = DataKey::RedemptionEscrowUg(user.clone());
         let current_escrow: i128 = env.storage().persistent().get(&escrow_key).unwrap_or(0);
+        if current_escrow < amount_ug {
+            return Err(Error::InsufficientEscrow);
+        }
         let next_escrow = current_escrow
             .checked_sub(amount_ug)
             .ok_or(Error::InsufficientEscrow)?;
         let total_escrowed = Self::total_escrowed_ug(&env);
+        if total_escrowed < amount_ug {
+            return Err(Error::Underflow);
+        }
         let next_total_escrowed = total_escrowed
             .checked_sub(amount_ug)
             .ok_or(Error::Underflow)?;
@@ -902,6 +917,9 @@ impl GlgSacController {
         from.require_auth();
 
         let circulating = Self::circulating_ug(&env);
+        if circulating < amount_ug {
+            return Err(Error::Underflow);
+        }
         let next_circulating = circulating.checked_sub(amount_ug).ok_or(Error::Underflow)?;
         let total_escrowed = Self::total_escrowed_ug(&env);
         if next_circulating < total_escrowed {
@@ -944,6 +962,9 @@ impl GlgSacController {
         officer.require_auth();
 
         let circulating = Self::circulating_ug(&env);
+        if circulating < amount_ug {
+            return Err(Error::Underflow);
+        }
         let next_circulating = circulating.checked_sub(amount_ug).ok_or(Error::Underflow)?;
         let total_escrowed = Self::total_escrowed_ug(&env);
         if next_circulating < total_escrowed {
@@ -1202,6 +1223,9 @@ impl GlgSacController {
         escrow.require_auth();
 
         let circulating = Self::circulating_ug(&env);
+        if circulating < amount_ug {
+            return Err(Error::Underflow);
+        }
         let next_circulating = circulating.checked_sub(amount_ug).ok_or(Error::Underflow)?;
         env.storage()
             .instance()

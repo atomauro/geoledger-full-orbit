@@ -525,3 +525,55 @@ fn test_set_admin_requires_new_admin_auth_and_authorize_batch_limit() {
     let batch_err = eco.ctrl.try_authorize_system_accounts(&too_many);
     assert_eq!(batch_err, Err(Ok(Error::InvalidAmount)));
 }
+
+#[test]
+fn test_signed_sub_underflow_blocked_on_escrow_and_settlement() {
+    let env = Env::default();
+    let eco = setup_ecosystem(&env);
+    env.mock_all_auths();
+
+    // Mint 100 g to user against locked reserves
+    eco.ctrl.mint(&eco.user, &100_000_000);
+
+    // User escrows 50 g in controller
+    eco.ctrl
+        .escrow_for_redemption(&eco.user, &50_000_000, &h(&env, 92));
+    assert_eq!(eco.ctrl.get_redemption_escrow(&eco.user), 50_000_000);
+    assert_eq!(eco.ctrl.get_total_escrowed(), 50_000_000);
+
+    // Peer has 0 g escrowed: cancel_redemption_escrow and finalize_redemption_burn MUST reject
+    // instead of underflowing signed i128 to negative and stealing user's escrowed GLG.
+    assert_eq!(
+        eco.ctrl
+            .try_cancel_redemption_escrow(&eco.peer, &10_000_000, &h(&env, 93)),
+        Err(Ok(Error::InsufficientEscrow))
+    );
+    assert_eq!(
+        eco.ctrl
+            .try_finalize_redemption_burn(&eco.peer, &10_000_000, &h(&env, 94)),
+        Err(Ok(Error::InsufficientEscrow))
+    );
+    // Over-cancelling or over-burning user's own escrow must also fail cleanly
+    assert_eq!(
+        eco.ctrl
+            .try_cancel_redemption_escrow(&eco.user, &50_000_001, &h(&env, 95)),
+        Err(Ok(Error::InsufficientEscrow))
+    );
+    assert_eq!(
+        eco.ctrl
+            .try_finalize_redemption_burn(&eco.user, &50_000_001, &h(&env, 96)),
+        Err(Ok(Error::InsufficientEscrow))
+    );
+    assert_eq!(eco.ctrl.get_redemption_escrow(&eco.user), 50_000_000);
+    assert_eq!(eco.ctrl.get_redemption_escrow(&eco.peer), 0);
+    assert_eq!(eco.ctrl.get_total_escrowed(), 50_000_000);
+
+    // record_escrow_settlement with amount > circulating must return Underflow
+    let escrow_addr = Address::generate(&env);
+    eco.ctrl.set_redemption_escrow(&escrow_addr);
+    assert_eq!(
+        eco.ctrl.try_record_escrow_settlement(&100_000_001),
+        Err(Ok(Error::Underflow))
+    );
+    assert_eq!(eco.ctrl.get_supply_state().1, 100_000_000);
+}
