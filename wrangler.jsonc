@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "geoledger-full-orbit",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "kv_namespaces": [
+    { "binding": "GUARD_KV", "id": "02e8ab81292c42a5bcb5c035aa0d399b" }
+  ],
+  "vars": {
+    "NEXT_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAHHGGyJdxlic8GyB",
+    "TURNSTILE_HOSTNAMES": "geoledger-full-orbit.mauro-henaog.workers.dev,orbit-geoledger.atomauro.com",
+    "ALLOWED_ORIGINS": "https://geoledger-full-orbit.mauro-henaog.workers.dev,https://orbit-geoledger.atomauro.com"
+  }
+}
