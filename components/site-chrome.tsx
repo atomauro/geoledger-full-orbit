@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Atom } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-provider";
 import { GithubIcon } from "@/components/brand/GithubIcon";
 import { ConnectionStatusPopover } from "@/components/connection-popover";
@@ -122,7 +122,7 @@ export function SiteFooter() {
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 hover:text-gold"
             >
-              <Atom aria-hidden="true" className="h-3.5 w-3.5" />
+              <Image src="/atomauro-logo.png" alt="" width={18} height={18} unoptimized className="h-[18px] w-[18px] rounded-full object-contain" />
               Made by Atomauro
             </a>
             <a
