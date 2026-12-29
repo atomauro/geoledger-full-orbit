@@ -139,11 +139,11 @@ export function IotCustodyBridge() {
                 </p>
               </header>
 
-              <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-5 sm:px-7">
-                <section className="mb-6 grid gap-5 lg:grid-cols-[1.05fr_1fr] lg:items-center" aria-label="Vault hardware and secure element">
+              <div className="scrollbar-thin flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5">
+                <section className="mb-6 flex flex-col gap-4" aria-label="Vault hardware and secure element">
                   <SecureChip3D />
-                  <div className="space-y-3">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-gold">Hardware security elements</p>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-gold">Hardware security elements</p>
+                  <div className="grid gap-3 md:grid-cols-3">
                     <div className="rounded-xl border border-border/80 bg-card/60 p-3.5">
                       <p className="flex items-center gap-2 text-sm font-semibold text-foreground"><Cpu aria-hidden className="h-4 w-4 text-gold" />Hardware Secure Element (EAL6+ class)</p>
                       <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">Generates and seals signing keys inside tamper-resistant silicon; private keys never leave the chip and sign custody attestations directly at the vault edge.</p>
@@ -195,14 +195,14 @@ export function IotCustodyBridge() {
                           <Icon aria-hidden className="h-5 w-5" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                             <h3 className="text-sm font-semibold text-foreground">
                               <span className="mr-2 font-mono text-xs text-gold">{stage.step}</span>
                               {stage.title}
                             </h3>
                             <span className="flex flex-wrap items-center gap-1.5">
                               {stage.calls.map((call, i) => (
-                                <span key={call} className="inline-flex items-center gap-1.5">
+                                <span key={call} className="inline-flex items-center gap-2">
                                   {i > 0 && <ArrowRight aria-hidden className="h-3 w-3 text-muted-foreground" />}
                                   <code className="rounded-md border border-border bg-secondary/60 px-1.5 py-0.5 font-mono text-[11px] text-foreground">{call}</code>
                                 </span>
@@ -211,9 +211,9 @@ export function IotCustodyBridge() {
                           </div>
                           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{stage.body}</p>
                           {"flow" in stage && (
-                            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
                               {stage.flow.map((state, i) => (
-                                <span key={state} className="inline-flex items-center gap-1.5">
+                                <span key={state} className="inline-flex items-center gap-2">
                                   {i > 0 && <ArrowRight aria-hidden className="h-3 w-3 text-gold/70" />}
                                   <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[11px] font-medium text-foreground">{state}</span>
                                 </span>

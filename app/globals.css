@@ -1081,12 +1081,13 @@ html.orbit-intro-skipped .orbit-intro {
   border-radius: 16px;
   border: 1px solid var(--border);
   overflow: hidden;
-  perspective: 1100px;
+  perspective: 1200px;
   cursor: grab;
   touch-action: none;
   user-select: none;
   background:
-    radial-gradient(ellipse 60% 55% at 50% 45%, rgba(212, 175, 55, 0.16), transparent 70%),
+    radial-gradient(ellipse 58% 52% at 50% 42%, rgba(232, 196, 96, 0.28), transparent 68%),
+    radial-gradient(ellipse 90% 70% at 50% 110%, rgba(120, 84, 18, 0.12), transparent 60%),
     var(--surface-subtle);
 }
 
@@ -1096,8 +1097,9 @@ html.orbit-intro-skipped .orbit-intro {
 
 .pcb-board {
   position: relative;
-  width: 300px;
-  height: 200px;
+  width: min(78vw, 340px);
+  height: min(52vw, 226px);
+  margin-bottom: 28px;
   transform-style: preserve-3d;
   will-change: transform;
 }
@@ -1110,7 +1112,7 @@ html.orbit-intro-skipped .orbit-intro {
 }
 
 .pcb-front {
-  transform: translateZ(4px);
+  transform: translateZ(6px);
   background:
     radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.06), transparent 60%),
     linear-gradient(145deg, #12352c 0%, #0b241e 55%, #071814 100%);
@@ -1124,7 +1126,7 @@ html.orbit-intro-skipped .orbit-intro {
 }
 
 .pcb-back {
-  transform: rotateY(180deg) translateZ(4px);
+  transform: rotateY(180deg) translateZ(6px);
   display: grid;
   place-items: center;
   background: linear-gradient(145deg, #0d2a23, #061512);
@@ -1151,7 +1153,7 @@ html.orbit-intro-skipped .orbit-intro {
 .pcb-edge-bottom {
   left: 0;
   width: 100%;
-  height: 8px;
+  height: 12px;
 }
 
 .pcb-edge-top { top: 0; transform: rotateX(90deg); transform-origin: top; }
@@ -1160,7 +1162,7 @@ html.orbit-intro-skipped .orbit-intro {
 .pcb-edge-left,
 .pcb-edge-right {
   top: 0;
-  width: 8px;
+  width: 12px;
   height: 100%;
 }
 
@@ -1206,14 +1208,14 @@ html.orbit-intro-skipped .orbit-intro {
   width: 92px;
   height: 92px;
   margin: -46px 0 0 -46px;
-  transform: translateZ(5px);
+  transform: translateZ(8px);
   transform-style: preserve-3d;
 }
 
 .pcb-chip-face {
   position: absolute;
   inset: 0;
-  transform: translateZ(12px);
+  transform: translateZ(18px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1298,6 +1300,85 @@ html.orbit-intro-skipped .orbit-intro {
 .pcb-pin-left { left: -7px; }
 .pcb-pin-right { right: -7px; }
 
+
+.pcb-toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  max-width: calc(100% - 16px);
+  transform: translateX(-50%);
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--gold) 28%, var(--border));
+  background: color-mix(in oklab, var(--card) 88%, transparent);
+  box-shadow: 0 8px 24px rgba(40, 28, 8, 0.12);
+  backdrop-filter: blur(10px);
+}
+
+.pcb-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pcb-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pcb-tool-wide {
+  padding: 0 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.pcb-tool:hover,
+.pcb-tool.is-on {
+  border-color: color-mix(in oklab, var(--gold) 45%, transparent);
+  background: color-mix(in oklab, var(--gold) 12%, transparent);
+  color: var(--foreground);
+}
+
+.pcb-tool:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.pcb-zoom-value {
+  min-width: 44px;
+  text-align: center;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.pcb-hint {
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .pcb-scene { height: 380px; }
+  .pcb-board { width: 420px; height: 280px; }
+}
+
 .pcb-controls {
   display: flex;
   align-items: center;
@@ -1339,8 +1420,8 @@ html.orbit-intro-skipped .orbit-intro {
 }
 
 @media (max-width: 420px) {
-  .pcb-scene { height: 260px; }
-  .pcb-board { transform-origin: center; }
+  .pcb-board { width: min(84vw, 300px); height: min(56vw, 200px); }
+  .pcb-tool-wide { padding: 0 9px; font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,9 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 
-const DEFAULT_VIEW = { x: 56, y: -28 };
+const DEFAULT_VIEW = { x: 54, y: -28 };
+const MIN_ZOOM = 0.75;
+const MAX_ZOOM = 1.85;
+const MIN_PITCH = -65;
+const MAX_PITCH = 65;
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
 
 
 
@@ -80,24 +88,56 @@ function TraceLayer() {
 
 export function SecureChip3D() {
   const [view, setView] = useState(DEFAULT_VIEW);
+  const [zoom, setZoom] = useState(1);
   const [dragging, setDragging] = useState(false);
-  const dragRef = useRef<{ id: number; x: number; y: number; vx: number; vy: number } | null>(null);
-  const idleRef = useRef(true);
+  const [autoRotate, setAutoRotate] = useState(true);
+  const sceneRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef(DEFAULT_VIEW);
+  const zoomRef = useRef(1);
+  const autoRef = useRef(true);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const drag = useRef<{ id: number; x: number; y: number; vx: number; vy: number; t: number } | null>(null);
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const inertia = useRef({ x: 0, y: 0 });
+
+  const commitView = (next: { x: number; y: number }) => {
+    const clamped = { x: clamp(next.x, MIN_PITCH, MAX_PITCH), y: next.y };
+    viewRef.current = clamped;
+    setView(clamped);
+  };
+
+  const commitZoom = (next: number) => {
+    const clamped = clamp(next, MIN_ZOOM, MAX_ZOOM);
+    zoomRef.current = clamped;
+    setZoom(clamped);
+  };
 
   useEffect(() => {
-    viewRef.current = view;
-  }, [view]);
+    autoRef.current = autoRotate;
+  }, [autoRotate]);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) autoRef.current = false;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(64, now - last);
+      const dt = Math.min(48, now - last);
       last = now;
-      if (idleRef.current && !dragRef.current) {
-        setView((v) => ({ x: v.x, y: v.y + dt * 0.012 }));
+      const busy = pointers.current.size > 0;
+      if (!busy) {
+        const spin = inertia.current;
+        if (Math.abs(spin.x) > 0.002 || Math.abs(spin.y) > 0.002) {
+          commitView({
+            x: viewRef.current.x + spin.x * dt,
+            y: viewRef.current.y + spin.y * dt,
+          });
+          const decay = Math.pow(0.94, dt / 16);
+          spin.x *= decay;
+          spin.y *= decay;
+        } else if (autoRef.current && !reduced) {
+          commitView({ x: viewRef.current.x, y: viewRef.current.y + dt * 0.014 });
+        }
       }
       frame = requestAnimationFrame(tick);
     };
@@ -105,52 +145,108 @@ export function SecureChip3D() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const onPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, vx: viewRef.current.x, vy: viewRef.current.y };
-    idleRef.current = false;
-    setDragging(true);
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const direction = event.deltaY > 0 ? -1 : 1;
+      commitZoom(zoomRef.current + direction * 0.08);
+    };
+    scene.addEventListener("wheel", onWheel, { passive: false });
+    return () => scene.removeEventListener("wheel", onWheel);
   }, []);
 
-  const onPointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    const x = Math.max(20, Math.min(80, drag.vx - dy * 0.4));
-    setView({ x, y: drag.vy + dx * 0.5 });
-  }, []);
-
-  const endDrag = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragRef.current?.id !== event.pointerId) return;
-    dragRef.current = null;
-    setDragging(false);
-    window.setTimeout(() => {
-      idleRef.current = true;
-    }, 1800);
-  }, []);
-
-  const reset = () => {
-    setView(DEFAULT_VIEW);
-    idleRef.current = true;
+  const pointerDistance = () => {
+    const pts = [...pointers.current.values()];
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
   };
 
-  const yMod = ((view.y % 360) + 360) % 360;
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    inertia.current = { x: 0, y: 0 };
+    if (pointers.current.size >= 2) {
+      drag.current = null;
+      pinch.current = { distance: pointerDistance(), zoom: zoomRef.current };
+      setDragging(false);
+      return;
+    }
+    drag.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      vx: viewRef.current.x,
+      vy: viewRef.current.y,
+      t: performance.now(),
+    };
+    setDragging(true);
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size >= 2 && pinch.current) {
+      const distance = pointerDistance();
+      if (pinch.current.distance > 0) commitZoom(pinch.current.zoom * (distance / pinch.current.distance));
+      return;
+    }
+    const active = drag.current;
+    if (!active || active.id !== event.pointerId) return;
+    const now = performance.now();
+    const dt = Math.max(8, now - active.t);
+    const nextY = active.vy + (event.clientX - active.x) * 0.45;
+    const nextX = active.vx - (event.clientY - active.y) * 0.38;
+    inertia.current = {
+      y: (nextY - viewRef.current.y) / dt,
+      x: (clamp(nextX, MIN_PITCH, MAX_PITCH) - viewRef.current.x) / dt,
+    };
+    active.t = now;
+    commitView({ x: nextX, y: nextY });
+  };
+
+  const endPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (pointers.current.size === 1) {
+      const [id, point] = [...pointers.current.entries()][0];
+      drag.current = { id, x: point.x, y: point.y, vx: viewRef.current.x, vy: viewRef.current.y, t: performance.now() };
+      setDragging(true);
+      return;
+    }
+    if (pointers.current.size === 0) {
+      drag.current = null;
+      setDragging(false);
+      if (Math.abs(inertia.current.x) < 0.01) inertia.current.x = 0;
+      if (Math.abs(inertia.current.y) < 0.01) inertia.current.y = 0;
+    }
+  };
+
+  const reset = () => {
+    inertia.current = { x: 0, y: 0 };
+    commitView(DEFAULT_VIEW);
+    commitZoom(1);
+    setAutoRotate(true);
+    autoRef.current = true;
+  };
 
   return (
     <div className="pcb-showcase">
       <div
+        ref={sceneRef}
         className={`pcb-scene${dragging ? " is-dragging" : ""}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        onPointerUp={endPointer}
+        onPointerCancel={endPointer}
         role="img"
-        aria-label="Interactive 3D model of the vault gateway PCB with a GLG-SE01 secure element and UHF RFID antenna. Drag to rotate."
+        aria-label="Interactive 3D model of the vault gateway PCB with a GLG-SE01 secure element and UHF RFID antenna. Drag to rotate, pinch or scroll to zoom."
       >
         <div
           className="pcb-board"
-          style={{ transform: `rotateX(${view.x}deg) rotateZ(${yMod}deg)` }}
+          style={{ transform: `scale(${zoom}) rotateX(${view.x}deg) rotateY(${view.y}deg)` }}
         >
           <div className="pcb-face pcb-front">
             <TraceLayer />
@@ -163,7 +259,6 @@ export function SecureChip3D() {
           <div className="pcb-edge pcb-edge-left" />
           <div className="pcb-edge pcb-edge-right" />
 
-          {/* Raised secure element */}
           <div className="pcb-chip">
             <div className="pcb-chip-face">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -189,15 +284,32 @@ export function SecureChip3D() {
             ))}
           </div>
         </div>
+
+        <div className="pcb-toolbar" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="pcb-zoom" role="group" aria-label="Zoom 3D module">
+            <button type="button" className="pcb-tool" aria-label="Zoom out" onClick={() => commitZoom(zoomRef.current - 0.15)}>
+              <Minus aria-hidden className="h-4 w-4" />
+            </button>
+            <span className="pcb-zoom-value" aria-live="polite">{Math.round(zoom * 100)}%</span>
+            <button type="button" className="pcb-tool" aria-label="Zoom in" onClick={() => commitZoom(zoomRef.current + 0.15)}>
+              <Plus aria-hidden className="h-4 w-4" />
+            </button>
+          </div>
+          <button
+            type="button"
+            className={`pcb-tool pcb-tool-wide${autoRotate ? " is-on" : ""}`}
+            aria-pressed={autoRotate}
+            onClick={() => setAutoRotate((value) => !value)}
+          >
+            Auto-rotate
+          </button>
+          <button type="button" className="pcb-tool pcb-tool-wide" onClick={reset}>
+            <RotateCcw aria-hidden className="h-3.5 w-3.5" />
+            Reset
+          </button>
+        </div>
       </div>
-      <div className="pcb-controls">
-        <span className="pcb-hint">Drag to rotate 3D module</span>
-        <button type="button" onClick={reset} className="pcb-reset">
-          <RotateCcw aria-hidden className="h-3.5 w-3.5" />
-          Reset view
-        </button>
-      </div>
+      <p className="pcb-hint">Drag to rotate 3D module · Pinch or scroll to zoom</p>
     </div>
   );
 }
-
