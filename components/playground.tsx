@@ -89,6 +89,7 @@ export function Playground() {
   }, [retryAt]);
   const [steps, setSteps] = useState<StepLog[]>([]);
   const [onboardingPhase, setOnboardingPhase] = useState<number | null>(null);
+  const [txPhase, setTxPhase] = useState<"preparing" | "signing" | "submitting" | null>(null);
   const [completedOnboarding, setCompletedOnboarding] = useState(0);
   const [results, setResults] = useState<TxResult[]>([]);
   const [tokens, setTokens] = useState<{ onboarding: string | null; sponsor: string | null }>({ onboarding: null, sponsor: null });
@@ -190,6 +191,7 @@ export function Playground() {
     } finally {
       running.current = false;
       setBusy(null);
+      setTxPhase(null);
     }
   }
 
@@ -229,6 +231,7 @@ export function Playground() {
         setOnboardingPhase(!holder?.exists ? 0 : !holder.hasTrustline ? 1 : !holder.authorized ? 2 : 3);
         let res = await postJson<OnboardResponse>("/api/onboarding", { address: wallet.address, turnstileToken: verificationToken ?? undefined });
         onboardingWidget.current?.reset();
+        const recorded = [...res.steps];
         setSteps((prev) => [...prev, ...res.steps]);
 
         if (res.next === "sign_trustline" && res.trustlineXdr) {
@@ -237,18 +240,23 @@ export function Playground() {
           sileo.info({ title: t.approveTrustline, description: t.approveTrustlineDesc });
           const signed = await signWithWallet(wallet, res.trustlineXdr);
           const submitted = await postJson<{ hash: string; feeBumpHash?: string }>("/api/sponsor", { signedXdr: signed });
+          recorded.push({ step: "holder_change_trust_glg", hash: submitted.hash, detail: t.trustlineSignedStep });
           setSteps((prev) => [...prev, { step: "holder_change_trust_glg", hash: submitted.hash, detail: t.trustlineSignedStep }]);
           setCompletedOnboarding(2);
           setOnboardingPhase(2);
           sileo.info({ title: t.trustlineSigned, description: t.trustlineSignedDesc });
           res = await postJson<OnboardResponse>("/api/onboarding", { address: wallet.address });
+          recorded.push(...res.steps);
           setSteps((prev) => [...prev, ...res.steps]);
         }
         await refreshAfterTransaction(wallet.address);
         if (res.granted === false) {
           sileo.warning({ title: t.allocationLimit, description: translateMessage(locale, res.message) });
         } else {
-          sileo.success({ title: t.accountInitialized, description: res.message ? translateMessage(locale, res.message) : t.accountInitializedDesc });
+          const setupHash = [...recorded].reverse().find((step) => step.hash)?.hash;
+          const setupDescription = res.message ? translateMessage(locale, res.message) : t.accountInitializedDesc;
+          if (setupHash) transactionToast(t.accountInitialized, setupDescription, setupHash, m.common.viewOnExplorer);
+          else sileo.success({ title: t.accountInitialized, description: setupDescription });
         }
       } catch (err) {
         await refreshHolder(wallet.address).catch(() => undefined);
@@ -268,7 +276,9 @@ export function Playground() {
 
   const signAndSponsor = async (unsignedXdr: string) => {
     if (!wallet) throw new Error(t.connectForGlg);
+    setTxPhase("signing");
     const signedXdr = await signWithWallet(wallet, unsignedXdr);
+    setTxPhase("submitting");
     const result = await postJson<{ hash: string; feeBumpHash?: string; returnValue?: string | null }>("/api/sponsor", {
       signedXdr,
       turnstileToken: tokenState.current.sponsor ?? undefined,
@@ -281,10 +291,12 @@ export function Playground() {
     run("transfer", async () => {
       if (!wallet) return;
       const recipient = validateRecipient(wallet.address, destination);
-      const ug = validateAmount(transferAmount, holder?.glgBalance);
+      const feeBps = destination.trim() === ACCOUNTS.demo_merchant ? 0 : (snapshot?.fees.transferFeeBps ?? 30);
+      const ug = validateAmount(transferAmount, holder?.glgBalance, feeBps);
       if (TURNSTILE_ENABLED && !tokenState.current.sponsor) {
         throw new AppError(translateMessage(locale, "Complete the security check in Transaction protection before sending GLG."), { code: "TURNSTILE_REQUIRED" });
       }
+      setTxPhase("preparing");
       const built = await postJson<{ xdr: string }>("/api/tx/build", { kind: "transfer", source: wallet.address, destination: recipient, amountUg: ug.toString() });
       const result = await signAndSponsor(built.xdr);
       transactionToast(t.transferConfirmed, fmt(t.transferConfirmedDesc, { amount: transferAmount.trim() }), result.hash, m.common.viewOnExplorer);
@@ -299,6 +311,7 @@ export function Playground() {
       if (TURNSTILE_ENABLED && !tokenState.current.sponsor) {
         throw new AppError(translateMessage(locale, "Complete the security check in Transaction protection before opening a redemption."), { code: "TURNSTILE_REQUIRED" });
       }
+      setTxPhase("preparing");
       const built = await postJson<{ xdr: string }>("/api/tx/build", { kind: "redemption", source: wallet.address, amountUg: ug.toString(), settlement });
       const result = await signAndSponsor(built.xdr);
       transactionToast(t.redemptionOpened, fmt(settlement === "physical" ? t.redemptionOpenedPhysical : t.redemptionOpenedUsdc, { amount: redeemAmount.trim() }), result.hash, m.common.viewOnExplorer);
@@ -322,7 +335,8 @@ export function Playground() {
       return err instanceof Error ? translateMessage(locale, err.message) : t.checkValue;
     }
   };
-  const transferError = validationMessage(() => validateAmount(transferAmount, ready ? holder?.glgBalance : undefined));
+  const transferFeeBps = destination.trim() === ACCOUNTS.demo_merchant ? 0 : (snapshot?.fees.transferFeeBps ?? 30);
+  const transferError = validationMessage(() => validateAmount(transferAmount, ready ? holder?.glgBalance : undefined, transferFeeBps));
   const recipientError = wallet ? validationMessage(() => validateRecipient(wallet.address, destination)) : null;
   const redeemError = validationMessage(() => validateAmount(redeemAmount, ready ? holder?.glgBalance : undefined));
 
@@ -558,7 +572,7 @@ export function Playground() {
             </div>
           ) : (
             <>
-              <button onClick={onboard} disabled={busy !== null} className="gold-gradient-btn mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-center font-semibold text-black transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-gold-bright disabled:cursor-not-allowed disabled:opacity-60">
+              <button onClick={onboard} disabled={busy !== null || retryAt > now} className="gold-gradient-btn mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-center font-semibold text-black transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-gold-bright disabled:cursor-not-allowed disabled:opacity-60">
                 <span aria-live="polite">{onboardingButton}</span>
                 {busy === "onboard" ? <LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin" /> : <ArrowRight aria-hidden className="h-4 w-4 shrink-0 rtl:rotate-180" />}
               </button>
@@ -596,8 +610,8 @@ export function Playground() {
           <p id="destination-help" className={recipientError ? "mt-2 text-sm text-rose" : "mt-2 text-sm text-muted"}>
             {recipientError ?? t.recipientHelp}
           </p>
-          <button onClick={transfer} disabled={!ready || busy !== null} className="mt-4 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy === "transfer" ? t.waitingSignature : t.signTransfer}
+          <button onClick={transfer} disabled={!ready || busy !== null || retryAt > now} className="mt-4 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+            {busy === "transfer" ? (txPhase === "submitting" ? t.submittingTransaction : txPhase === "preparing" ? t.preparingTransaction : t.waitingSignature) : t.signTransfer}
           </button>
           {!ready && <p className="mt-3 text-sm text-muted-foreground">{t.enableAction}</p>}
         </Panel>
@@ -628,8 +642,8 @@ export function Playground() {
               ))}
             </div>
           </fieldset>
-          <button onClick={redeem} disabled={!ready || busy !== null} className="mt-4 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy === "redeem" ? t.waitingSignature : t.signRedeem}
+          <button onClick={redeem} disabled={!ready || busy !== null || retryAt > now} className="mt-4 w-full rounded-xl gold-gradient-btn px-5 py-3 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+            {busy === "redeem" ? (txPhase === "submitting" ? t.submittingTransaction : txPhase === "preparing" ? t.preparingTransaction : t.waitingSignature) : t.signRedeem}
           </button>
           {!ready && <p className="mt-3 text-sm text-muted-foreground">{t.enableAction}</p>}
         </Panel>

@@ -281,14 +281,15 @@ export async function loadSnapshot(): Promise<Snapshot> {
       })),
     },
     fees: {
-      transferFeeBps: Number(schedule[0]),
+      // get_fee_schedule returns (ramp, transfer, card, redemption); the managed P2P fee is index 1.
+      transferFeeBps: Number(schedule[1]),
       totalCollectedUg: toBigInt(fees.total_collected_ug).toString(),
       buckets: [
-        bucket("holders", "Holders", Number(schedule[1]), "holders_ug"),
-        bucket("velocity", "Velocity", Number(schedule[2]), "velocity_ug"),
-        bucket("producers", "Producers", Number(schedule[3]), "producers_ug"),
-        bucket("merchants", "Merchants", Number(schedule[4]), "merchants_ug"),
-        bucket("operations", "Operations", Number(schedule[5]), "operations_ug"),
+        bucket("holders", "Holders", 2_000, "holders_20_ug"),
+        bucket("velocity", "Velocity", 1_000, "velocity_10_ug"),
+        bucket("producers", "Producers", 1_000, "producers_10_ug"),
+        bucket("merchants", "Merchants", 1_000, "merchants_10_ug"),
+        bucket("operations", "Operations", 5_000, "operations_50_ug"),
       ],
     },
     escrow: {

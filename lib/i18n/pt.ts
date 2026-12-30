@@ -330,6 +330,8 @@ export const pt: Messages = {
     recipient: "Destinatário (titular de GLG autorizado)",
     recipientHelp: "Por padrão, a conta de liquidação do comerciante. As transferências incluem uma pequena taxa paga em GLG, exceto quando isentas.",
     waitingSignature: "Aguardando assinatura e confirmação…",
+    preparingTransaction: "Preparando a transação…",
+    submittingTransaction: "Enviando a transação…",
     signTransfer: "Assinar e enviar transferência patrocinada",
     enableAction: "Conecte uma carteira e inicialize sua conta para habilitar esta ação.",
     step4: "Etapa 4",

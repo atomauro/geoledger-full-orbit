@@ -332,6 +332,8 @@ export const en = {
     recipient: "Recipient (authorized GLG holder)",
     recipientHelp: "Defaults to the merchant settlement account. Transfers include a small fee paid in GLG, unless the transfer is fee-exempt.",
     waitingSignature: "Waiting for signature and confirmation…",
+    preparingTransaction: "Preparing transaction…",
+    submittingTransaction: "Submitting transaction…",
     signTransfer: "Sign & send sponsored transfer",
     enableAction: "Connect a wallet and initialize your account to enable this action.",
     step4: "Step 4",

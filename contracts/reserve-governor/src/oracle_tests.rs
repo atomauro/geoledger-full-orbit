@@ -276,3 +276,170 @@ fn external_por_attestation_caps_locked_reserves() {
     assert!(summary.enforce_external_por);
     assert_eq!(summary.external_audited_por_ug, 900_000_000);
 }
+
+#[test]
+fn oracle_quote_is_fresh_through_the_staleness_boundary() {
+    let env = Env::default();
+    let f = setup(&env);
+    for o in f.oracles.iter() {
+        f.client.submit_oracle_price(o, &XAU, &T0);
+    }
+
+    env.ledger()
+        .set_timestamp(T0 + reserve_governor_staleness());
+    let at_boundary = f.client.get_price_guard_status();
+    assert_eq!(at_boundary.state, GuardState::Healthy);
+    assert_eq!(at_boundary.fresh_oracles, 3);
+    assert!(!at_boundary.breaker_tripped);
+    assert_eq!(f.client.get_guarded_gold_price(), XAU);
+
+    env.ledger()
+        .set_timestamp(T0 + reserve_governor_staleness() + 1);
+    let past_boundary = f.client.get_price_guard_status();
+    assert_eq!(past_boundary.state, GuardState::Stale);
+    assert_eq!(past_boundary.fresh_oracles, 0);
+    assert!(past_boundary.breaker_tripped);
+    assert_eq!(
+        f.client.try_get_guarded_gold_price(),
+        Err(Ok(Error::OraclePriceStale))
+    );
+}
+
+fn reserve_governor_staleness() -> u64 {
+    crate::DEFAULT_ORACLE_STALENESS_SECS
+}
+
+#[test]
+fn quorum_survives_one_stale_oracle_and_trips_when_two_go_stale() {
+    let env = Env::default();
+    let f = setup(&env);
+    for o in f.oracles.iter() {
+        f.client.submit_oracle_price(o, &XAU, &T0);
+    }
+
+    let later = T0 + crate::DEFAULT_ORACLE_STALENESS_SECS + 1;
+    env.ledger().set_timestamp(later);
+    f.client.submit_oracle_price(&f.oracles[0], &XAU, &later);
+    f.client.submit_oracle_price(&f.oracles[1], &XAU, &later);
+
+    let quorum = f.client.get_price_guard_status();
+    assert_eq!(quorum.fresh_oracles, 2);
+    assert_eq!(quorum.state, GuardState::Healthy);
+    assert_eq!(f.client.get_guarded_gold_price(), XAU);
+
+    let expired = later + crate::DEFAULT_ORACLE_STALENESS_SECS + 1;
+    env.ledger().set_timestamp(expired);
+    f.client.submit_oracle_price(&f.oracles[0], &XAU, &expired);
+    let short = f.client.get_price_guard_status();
+    assert_eq!(short.fresh_oracles, 1);
+    assert!(short.breaker_tripped);
+    assert_eq!(
+        f.client.try_assert_redemption_allowed(),
+        Err(Ok(Error::OraclePriceStale))
+    );
+}
+
+#[test]
+fn breaker_recovers_after_divergence_and_after_staleness() {
+    let env = Env::default();
+    let f = setup(&env);
+    lock_pilot_parcel(&f, 1_000_000_000);
+    for o in f.oracles.iter() {
+        f.client.submit_oracle_price(o, &XAU, &T0);
+    }
+
+    f.client
+        .submit_oracle_price(&f.oracles[1], &(XAU - XAU / 10), &T0);
+    assert!(f.client.get_price_guard_status().breaker_tripped);
+    assert!(f.client.try_assert_mint_capacity(&1).is_err());
+
+    f.client.submit_oracle_price(&f.oracles[1], &XAU, &T0);
+    let recovered = f.client.get_price_guard_status();
+    assert_eq!(recovered.state, GuardState::Healthy);
+    assert!(!recovered.breaker_tripped);
+    f.client.assert_mint_capacity(&1_000_000_000);
+    f.client.assert_redemption_allowed();
+
+    env.ledger()
+        .set_timestamp(T0 + crate::DEFAULT_ORACLE_STALENESS_SECS + 5);
+    assert!(f.client.get_price_guard_status().breaker_tripped);
+    let now = env.ledger().timestamp();
+    for o in f.oracles.iter() {
+        f.client.submit_oracle_price(o, &XAU, &now);
+    }
+    assert!(!f.client.get_price_guard_status().breaker_tripped);
+    f.client.assert_redemption_allowed();
+}
+
+#[test]
+fn removing_an_oracle_can_drop_the_feed_below_quorum() {
+    let env = Env::default();
+    let f = setup(&env);
+    f.client.submit_oracle_price(&f.oracles[0], &XAU, &T0);
+    f.client.submit_oracle_price(&f.oracles[1], &XAU, &T0);
+    assert_eq!(f.client.get_guarded_gold_price(), XAU);
+
+    f.client.remove_oracle(&f.oracles[1]);
+    let status = f.client.get_price_guard_status();
+    assert_eq!(status.registered_oracles, 2);
+    assert_eq!(status.fresh_oracles, 1);
+    assert!(status.breaker_tripped);
+    assert_eq!(
+        f.client.try_get_guarded_gold_price(),
+        Err(Ok(Error::InsufficientOracleQuorum))
+    );
+    assert_eq!(
+        f.client.try_remove_oracle(&f.oracles[1]),
+        Err(Ok(Error::OracleNotRegistered))
+    );
+}
+
+#[test]
+fn even_quorum_uses_the_average_of_the_middle_quotes() {
+    let env = Env::default();
+    let f = setup(&env);
+    f.client.configure_price_guard(&3_600, &150, &2);
+    f.client
+        .submit_oracle_price(&f.oracles[0], &(XAU - 20_000_000), &T0);
+    f.client
+        .submit_oracle_price(&f.oracles[1], &(XAU + 20_000_000), &T0);
+    assert_eq!(f.client.get_guarded_gold_price(), XAU);
+    assert_eq!(f.client.get_price_guard_status().fresh_oracles, 2);
+}
+
+#[test]
+fn oracle_registry_rejects_more_than_the_maximum_signers() {
+    let env = Env::default();
+    let f = setup(&env);
+    for _ in 3..crate::MAX_ORACLES {
+        f.client.register_oracle(&Address::generate(&env));
+    }
+    assert_eq!(f.client.get_oracles().len(), crate::MAX_ORACLES);
+    assert_eq!(
+        f.client.try_register_oracle(&Address::generate(&env)),
+        Err(Ok(Error::TooManyOracles))
+    );
+}
+
+#[test]
+fn negative_oracle_price_and_zero_quorum_config_are_rejected() {
+    let env = Env::default();
+    let f = setup(&env);
+    assert_eq!(
+        f.client.try_submit_oracle_price(&f.oracles[0], &-1, &T0),
+        Err(Ok(Error::InvalidPrice))
+    );
+    assert_eq!(
+        f.client.try_configure_price_guard(&3_600, &150, &0),
+        Err(Ok(Error::InvalidGuardConfig))
+    );
+    assert_eq!(
+        f.client
+            .try_configure_price_guard(&3_600, &150, &(crate::MAX_ORACLES + 1)),
+        Err(Ok(Error::InvalidGuardConfig))
+    );
+    assert_eq!(
+        f.client.try_configure_price_guard(&59, &150, &2),
+        Err(Ok(Error::InvalidGuardConfig))
+    );
+}

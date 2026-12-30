@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   contracts:
     name: Soroban contracts
@@ -45,6 +52,28 @@ jobs:
         run: cargo test --workspace --locked
       - name: Build WASM
         run: stellar contract build --locked
+      - name: Verify WASM SHA-256 against Testnet deployment
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path(".")
+          deployment = json.loads((root / "deployments" / "testnet.json").read_text())
+          artifacts = {
+              "reserveGovernor": root / "target" / "wasm32v1-none" / "release" / "reserve_governor.wasm",
+              "glgSacController": root / "target" / "wasm32v1-none" / "release" / "glg_sac_controller.wasm",
+              "redemptionEscrow": root / "target" / "wasm32v1-none" / "release" / "redemption_escrow.wasm",
+          }
+          failed = False
+          for name, path in artifacts.items():
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              expected = deployment["contracts"][name]["wasmSha256"]
+              status = "match" if digest == expected else "MISMATCH"
+              print(f"{name}: {digest} ({status})")
+              if digest != expected:
+                  failed = True
+          if failed:
+              sys.exit("WASM SHA-256 does not match contracts/deployments/testnet.json")
+          PY
 
   frontend:
     name: Frontend
@@ -60,6 +89,15 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Dependency audit
+        run: pnpm audit --audit-level=high
+      - name: Secret pattern check
+        run: |
+          if git grep -nE 'S[A-Z2-7]{55}' -- . ':!**/test_snapshots/**' ':!**/*.wasm'; then
+            echo "Stellar secret seed pattern detected in tracked files."
+            exit 1
+          fi
+          echo "No Stellar secret seed patterns found."
       - name: Lint
         run: pnpm run lint
       - name: Typecheck

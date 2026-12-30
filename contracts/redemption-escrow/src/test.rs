@@ -492,3 +492,247 @@ fn settlement_rejects_inconsistent_pending_accounting_before_token_calls() {
     assert_eq!(stats.refunded_ug, 15 * GRAM);
     assert_eq!(f.token.balance(&f.escrow_id), 0);
 }
+
+#[test]
+fn cancel_is_rejected_until_the_timelock_and_allowed_at_expiry() {
+    let env = Env::default();
+    let f = setup(&env);
+    let id = f.escrow.request_redemption(
+        &f.user,
+        &(10 * GRAM),
+        &h(&env, 70),
+        &SettlementMode::PhysicalDelivery,
+    );
+    let expires_at = f.escrow.get_redemption(&id).unwrap().expires_at;
+    assert_eq!(expires_at, T0 + TIMELOCK);
+
+    env.ledger().set_timestamp(expires_at - 1);
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.user, &id),
+        Err(Ok(Error::TimelockNotExpired))
+    );
+    assert_eq!(
+        f.escrow.get_redemption(&id).unwrap().status,
+        RedemptionStatus::Pending
+    );
+
+    env.ledger().set_timestamp(expires_at);
+    let before = f.token.balance(&f.user);
+    f.escrow.cancel_expired_redemption(&f.user, &id);
+    assert_eq!(f.token.balance(&f.user), before + stroops(10 * GRAM));
+    assert_eq!(
+        f.escrow.get_redemption(&id).unwrap().status,
+        RedemptionStatus::Cancelled
+    );
+}
+
+#[test]
+fn holder_can_reclaim_after_expiry_even_while_escrow_is_paused() {
+    let env = Env::default();
+    let f = setup(&env);
+    let id = f.escrow.request_redemption(
+        &f.user,
+        &(8 * GRAM),
+        &h(&env, 71),
+        &SettlementMode::PhysicalDelivery,
+    );
+    f.escrow.set_paused(&true);
+    assert!(f.escrow.get_escrow_stats().paused);
+
+    env.ledger().set_timestamp(T0 + TIMELOCK);
+    assert_eq!(
+        f.escrow
+            .try_fulfill_redemption(&f.operator, &id, &h(&env, 72)),
+        Err(Ok(Error::Paused))
+    );
+
+    let before = f.token.balance(&f.user);
+    f.escrow.cancel_expired_redemption(&f.user, &id);
+    assert_eq!(f.token.balance(&f.user), before + stroops(8 * GRAM));
+    assert_eq!(
+        f.escrow.get_redemption(&id).unwrap().status,
+        RedemptionStatus::Cancelled
+    );
+    assert_eq!(f.escrow.get_escrow_stats().pending_ug, 0);
+}
+
+#[test]
+fn premature_cancel_by_holder_or_stranger_is_rejected() {
+    let env = Env::default();
+    let f = setup(&env);
+    let id = f.escrow.request_redemption(
+        &f.user,
+        &(6 * GRAM),
+        &h(&env, 73),
+        &SettlementMode::UsdcSettlement,
+    );
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.user, &id),
+        Err(Ok(Error::TimelockNotExpired))
+    );
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.other, &id),
+        Err(Ok(Error::Unauthorized))
+    );
+    assert_eq!(f.token.balance(&f.escrow_id), stroops(6 * GRAM));
+}
+
+#[test]
+fn double_fulfill_and_double_cancel_are_rejected() {
+    let env = Env::default();
+    let f = setup(&env);
+    let fulfilled = f.escrow.request_redemption(
+        &f.user,
+        &(4 * GRAM),
+        &h(&env, 74),
+        &SettlementMode::PhysicalDelivery,
+    );
+    let cancelled = f.escrow.request_redemption(
+        &f.other,
+        &(5 * GRAM),
+        &h(&env, 75),
+        &SettlementMode::PhysicalDelivery,
+    );
+
+    f.escrow
+        .fulfill_redemption(&f.operator, &fulfilled, &h(&env, 76));
+    assert_eq!(
+        f.escrow
+            .try_fulfill_redemption(&f.operator, &fulfilled, &h(&env, 77)),
+        Err(Ok(Error::RedemptionNotPending))
+    );
+
+    env.ledger().set_timestamp(T0 + TIMELOCK);
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.user, &fulfilled),
+        Err(Ok(Error::RedemptionNotPending))
+    );
+    f.escrow.cancel_expired_redemption(&f.other, &cancelled);
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.other, &cancelled),
+        Err(Ok(Error::RedemptionNotPending))
+    );
+    assert_eq!(
+        f.escrow
+            .try_fulfill_redemption(&f.operator, &cancelled, &h(&env, 78)),
+        Err(Ok(Error::RedemptionNotPending))
+    );
+
+    let stats = f.escrow.get_escrow_stats();
+    assert_eq!(stats.pending_count, 0);
+    assert_eq!(stats.pending_ug, 0);
+    assert_eq!(stats.fulfilled_count, 1);
+    assert_eq!(stats.cancelled_count, 1);
+}
+
+#[test]
+fn pending_accounting_tracks_concurrent_redemptions_until_settlement() {
+    let env = Env::default();
+    let f = setup(&env);
+    let amounts = [3 * GRAM, 11 * GRAM, 7 * GRAM, 2 * GRAM];
+    let mut ids = [0u64; 4];
+    ids[0] = f.escrow.request_redemption(
+        &f.user,
+        &amounts[0],
+        &h(&env, 80),
+        &SettlementMode::PhysicalDelivery,
+    );
+    ids[1] = f.escrow.request_redemption(
+        &f.other,
+        &amounts[1],
+        &h(&env, 81),
+        &SettlementMode::UsdcSettlement,
+    );
+    ids[2] = f.escrow.request_redemption(
+        &f.user,
+        &amounts[2],
+        &h(&env, 82),
+        &SettlementMode::PhysicalDelivery,
+    );
+    ids[3] = f.escrow.request_redemption(
+        &f.other,
+        &amounts[3],
+        &h(&env, 83),
+        &SettlementMode::UsdcSettlement,
+    );
+
+    let opened = f.escrow.get_escrow_stats();
+    assert_eq!(opened.pending_count, 4);
+    assert_eq!(opened.pending_ug, amounts.iter().sum::<i128>());
+    assert_eq!(opened.escrow_balance_ug, opened.pending_ug);
+    assert_eq!(f.token.balance(&f.escrow_id), stroops(opened.pending_ug));
+
+    f.escrow
+        .fulfill_redemption(&f.operator, &ids[1], &h(&env, 84));
+    let after_fulfill = f.escrow.get_escrow_stats();
+    assert_eq!(after_fulfill.pending_count, 3);
+    assert_eq!(
+        after_fulfill.pending_ug,
+        amounts[0] + amounts[2] + amounts[3]
+    );
+    assert_eq!(after_fulfill.escrow_balance_ug, after_fulfill.pending_ug);
+
+    env.ledger().set_timestamp(T0 + TIMELOCK);
+    f.escrow.cancel_expired_redemption(&f.user, &ids[0]);
+    f.escrow.cancel_expired_redemption(&f.other, &ids[3]);
+    let after_cancel = f.escrow.get_escrow_stats();
+    assert_eq!(after_cancel.pending_count, 1);
+    assert_eq!(after_cancel.pending_ug, amounts[2]);
+    assert_eq!(after_cancel.refunded_ug, amounts[0] + amounts[3]);
+    assert_eq!(f.token.balance(&f.escrow_id), stroops(amounts[2]));
+
+    f.escrow
+        .fulfill_redemption(&f.operator, &ids[2], &h(&env, 85));
+    let closed = f.escrow.get_escrow_stats();
+    assert_eq!(closed.pending_count, 0);
+    assert_eq!(closed.pending_ug, 0);
+    assert_eq!(closed.fulfilled_ug, amounts[1] + amounts[2]);
+    assert_eq!(f.token.balance(&f.escrow_id), 0);
+}
+
+#[test]
+fn timelock_update_applies_only_to_new_requests_and_respects_bounds() {
+    let env = Env::default();
+    let f = setup(&env);
+    let first = f.escrow.request_redemption(
+        &f.user,
+        &(2 * GRAM),
+        &h(&env, 86),
+        &SettlementMode::PhysicalDelivery,
+    );
+    assert_eq!(
+        f.escrow.get_redemption(&first).unwrap().expires_at,
+        T0 + TIMELOCK
+    );
+
+    assert_eq!(
+        f.escrow.try_set_timelock(&(MIN_TIMELOCK_SECS - 1)),
+        Err(Ok(Error::InvalidTimelock))
+    );
+    assert_eq!(
+        f.escrow.try_set_timelock(&(MAX_TIMELOCK_SECS + 1)),
+        Err(Ok(Error::InvalidTimelock))
+    );
+    f.escrow.set_timelock(&MIN_TIMELOCK_SECS);
+    let second = f.escrow.request_redemption(
+        &f.other,
+        &(2 * GRAM),
+        &h(&env, 87),
+        &SettlementMode::PhysicalDelivery,
+    );
+    assert_eq!(
+        f.escrow.get_redemption(&second).unwrap().expires_at,
+        T0 + MIN_TIMELOCK_SECS
+    );
+    assert_eq!(
+        f.escrow.get_redemption(&first).unwrap().expires_at,
+        T0 + TIMELOCK
+    );
+
+    env.ledger().set_timestamp(T0 + MIN_TIMELOCK_SECS);
+    f.escrow.cancel_expired_redemption(&f.other, &second);
+    assert_eq!(
+        f.escrow.try_cancel_expired_redemption(&f.user, &first),
+        Err(Ok(Error::TimelockNotExpired))
+    );
+}

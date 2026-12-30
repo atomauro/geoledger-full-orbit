@@ -33,6 +33,11 @@ function readStored(): StoredDemo | null {
     const credentialId = typeof parsed.credentialId === "string" ? parsed.credentialId : undefined;
     return { secret: parsed.secret, credentialId, kind };
   } catch {
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Storage is unavailable; treat the wallet as absent.
+    }
     return null;
   }
 }
@@ -53,6 +58,26 @@ export function restoreDemoWallet(): ActiveWallet | null {
   return { kind: stored.kind, address: kp.publicKey(), label: stored.kind === "passkey" ? "Passkey account" : "Instant Passkey Account" };
 }
 
+
+const PASSKEY_PROMPT_TIMEOUT_MS = 65_000;
+
+/** Falls back to an instant Testnet account if the platform passkey prompt never settles. */
+function withPasskeyTimeout<T>(promise: Promise<T>): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => resolve(null), PASSKEY_PROMPT_TIMEOUT_MS);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 /**
  * Creates an ephemeral Testnet keypair held in sessionStorage. When the browser supports
  * WebAuthn, a platform passkey is enrolled first and later required to approve signatures.
@@ -61,7 +86,7 @@ export async function createDemoWallet(preferPasskey: boolean): Promise<ActiveWa
   let credentialId: string | undefined;
   if (preferPasskey && typeof window !== "undefined" && window.PublicKeyCredential && navigator.credentials) {
     try {
-      const credential = (await navigator.credentials.create({
+      const credential = (await withPasskeyTimeout(navigator.credentials.create({
         publicKey: {
           challenge: crypto.getRandomValues(new Uint8Array(32)),
           rp: { name: "GeoLedger Full Orbit" },
@@ -77,7 +102,7 @@ export async function createDemoWallet(preferPasskey: boolean): Promise<ActiveWa
           authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
           timeout: 60_000,
         },
-      })) as PublicKeyCredential | null;
+      }))) as PublicKeyCredential | null;
       if (credential) credentialId = toBase64Url(credential.rawId);
     } catch {
       credentialId = undefined;

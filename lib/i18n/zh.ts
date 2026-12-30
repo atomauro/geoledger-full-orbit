@@ -330,6 +330,8 @@ export const zh: Messages = {
     recipient: "接收方（已授权的 GLG 持有人）",
     recipientHelp: "默认为商户结算账户。除非免手续费，转账会包含一笔以 GLG 支付的小额费用。",
     waitingSignature: "等待签名与确认…",
+    preparingTransaction: "正在准备交易…",
+    submittingTransaction: "正在提交交易…",
     signTransfer: "签署并发送赞助转账",
     enableAction: "连接钱包并初始化账户后即可使用此操作。",
     step4: "第 4 步",

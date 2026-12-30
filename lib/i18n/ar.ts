@@ -330,6 +330,8 @@ export const ar: Messages = {
     recipient: "المستلم (حائز GLG مفوَّض)",
     recipientHelp: "الحساب الافتراضي هو حساب تسوية التاجر. تتضمن التحويلات رسومًا صغيرة تُدفع بـ GLG، ما لم تكن معفاة من الرسوم.",
     waitingSignature: "في انتظار التوقيع والتأكيد…",
+    preparingTransaction: "جارٍ تجهيز المعاملة…",
+    submittingTransaction: "جارٍ إرسال المعاملة…",
     signTransfer: "توقيع وإرسال تحويل مدعوم",
     enableAction: "صِل محفظة وهيّئ حسابك لتفعيل هذا الإجراء.",
     step4: "الخطوة 4",
