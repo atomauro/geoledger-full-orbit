@@ -8,7 +8,6 @@ import { useProtocolSnapshot } from "./protocol-provider";
 import { DashboardSkeleton } from "./skeletons";
 import { formatRelativeTime } from "@/lib/client/snapshot-store";
 import {
-  Activity,
   ArrowRight,
   Check,
   Boxes,
@@ -19,7 +18,6 @@ import {
   ExternalLink,
   Lock,
   MapPin,
-  Receipt,
   RefreshCw,
   Scale,
   ShieldCheck,
@@ -39,8 +37,10 @@ import { UsdcLogo } from "./brand/UsdcLogo";
 import { RedemptionRow, RedemptionStatus, SettlementIcon } from "./redemptions";
 import { Badge, ExplorerLink, KeyValue, Panel, Pill, Stat } from "./ui";
 import { ProtocolRails } from "./protocol-positioning";
+import { Pagination, usePagination } from "./pagination";
+import { TransactionLog } from "./transaction-log";
 import { useI18n } from "./locale-provider";
-import { fmt, translateFeeBucket, translateGuardState, translateNetwork, translateParcelState, translateSettlement, translateStep } from "@/lib/i18n";
+import { fmt, translateFeeBucket, translateGuardState, translateNetwork, translateParcelState, translateSettlement } from "@/lib/i18n";
 
 export function Dashboard() {
   const { m, locale } = useI18n();
@@ -102,7 +102,7 @@ export function Dashboard() {
           <EscrowLedger data={data} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ContractsCard data={data} />
-            <TransactionsCard data={data} />
+            <TransactionLog transactions={data.transactions} />
           </div>
         </>
       )}
@@ -240,6 +240,7 @@ function Legend({ color, label }: { color: string; label: string }) {
 function PriceGuard({ data, className }: { data: Snapshot; className?: string }) {
   const { m, locale } = useI18n();
   const g = data.priceGuard;
+  const quotes = usePagination(g.quotes);
   const spread = g.quotes.length ? Math.max(...g.quotes.map((q) => Number(q.priceE7))) - Math.min(...g.quotes.map((q) => Number(q.priceE7))) : 0;
   return (
     <Panel
@@ -264,7 +265,7 @@ function PriceGuard({ data, className }: { data: Snapshot; className?: string })
       <div className="mt-4">
         <OracleChart quotes={g.quotes} medianE7={g.medianPriceE7} maxDeviationBps={g.maxDeviationBps} />
       </div>
-      <div className="mt-3 overflow-hidden rounded-xl border border-border/80">
+      <div className="mt-3 scroll-mt-28 overflow-hidden rounded-xl border border-border/80">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-start text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
@@ -274,10 +275,10 @@ function PriceGuard({ data, className }: { data: Snapshot; className?: string })
             </tr>
           </thead>
           <tbody>
-            {g.quotes.map((q, i) => (
+            {quotes.items.map((q, i) => (
               <tr key={q.oracle} className="border-t border-border/60">
                 <td className="px-4 py-2.5">
-                  <span className="me-2 text-muted-foreground">#{i + 1}</span>
+                  <span className="me-2 text-muted-foreground">#{quotes.index + i + 1}</span>
                   <ExplorerLink href={explorer.account(q.oracle)}>{shortId(q.oracle)}</ExplorerLink>
                 </td>
                 <td className="px-4 py-2.5 text-end font-mono text-foreground">{formatUsdE7(q.priceE7)}</td>
@@ -287,6 +288,7 @@ function PriceGuard({ data, className }: { data: Snapshot; className?: string })
           </tbody>
         </table>
       </div>
+      <Pagination pagination={quotes} label={m.dashboard.guardTitle} />
       <p className="mt-3 text-sm text-muted-foreground">
         {fmt(m.dashboard.guardState, { state: translateGuardState(locale, g.state), bps: g.maxDeviationBps })}
       </p>
@@ -444,6 +446,7 @@ function FeeSplit({ data, className }: { data: Snapshot; className?: string }) {
 function EscrowLedger({ data }: { data: Snapshot }) {
   const { m, locale } = useI18n();
   const e = data.escrow;
+  const redemptions = usePagination(e.redemptions);
   return (
     <Panel
       icon={Landmark}
@@ -458,40 +461,43 @@ function EscrowLedger({ data }: { data: Snapshot }) {
         </div>
       }
     >
-      <ul className="space-y-2 md:hidden" aria-label={m.dashboard.escrowLedgerLabel}>
-        {e.redemptions.map((r) => <RedemptionRow key={r.id} redemption={r} />)}
-      </ul>
-      {e.redemptions.length === 0 && <p className="text-sm text-muted-foreground md:hidden">{m.dashboard.noRedemptions}</p>}
-      <div className="hidden overflow-x-auto rounded-xl border border-border/80 md:block">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="bg-secondary/60 text-start text-xs uppercase tracking-wider text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2 font-medium">{m.dashboard.colId}</th>
-              <th className="px-4 py-2 font-medium">{m.dashboard.colHolder}</th>
-              <th className="px-4 py-2 text-end font-medium">{m.dashboard.colAmount}</th>
-              <th className="px-4 py-2 font-medium">{m.dashboard.colSettlement}</th>
-              <th className="px-4 py-2 font-medium">{m.dashboard.colStatus}</th>
-              <th className="px-4 py-2 font-medium">{m.dashboard.colRequested}</th>
-              <th className="px-4 py-2 font-medium">{m.dashboard.colReceipt}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {e.redemptions.map((r) => (
-              <tr key={r.id} className="border-t border-border/60">
-                <td className="px-4 py-2.5 font-mono text-gold">#{r.id}</td>
-                <td className="px-4 py-2.5"><ExplorerLink href={explorer.account(r.user)}>{shortId(r.user)}</ExplorerLink></td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-end font-mono"><span className="inline-flex items-center justify-end gap-2"><GlgTokenLogo className="h-5 w-5" />{formatGrams(r.amountUg, 3)} g</span></td>
-                <td className="px-4 py-2.5"><span className="inline-flex items-center gap-2.5 whitespace-nowrap"><SettlementIcon settlement={r.settlement} size="sm" />{translateSettlement(locale, r.settlement)}</span></td>
-                <td className="px-4 py-2.5">
-                  <RedemptionStatus status={r.status} />
-                </td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatTimestamp(r.requestedAt)}</td>
-                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.receiptHash ? shortId(r.receiptHash, 8, 6) : "—"}</td>
+      <div className="min-w-0 scroll-mt-28">
+        <ul className="space-y-2 md:hidden" aria-label={m.dashboard.escrowLedgerLabel}>
+          {redemptions.items.map((r) => <RedemptionRow key={r.id} redemption={r} />)}
+        </ul>
+        {e.redemptions.length === 0 && <p className="text-sm text-muted-foreground md:hidden">{m.dashboard.noRedemptions}</p>}
+        <div className="hidden overflow-x-auto rounded-xl border border-border/80 md:block">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="bg-secondary/60 text-start text-xs uppercase tracking-wider text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium">{m.dashboard.colId}</th>
+                <th className="px-4 py-2 font-medium">{m.dashboard.colHolder}</th>
+                <th className="px-4 py-2 text-end font-medium">{m.dashboard.colAmount}</th>
+                <th className="px-4 py-2 font-medium">{m.dashboard.colSettlement}</th>
+                <th className="px-4 py-2 font-medium">{m.dashboard.colStatus}</th>
+                <th className="px-4 py-2 font-medium">{m.dashboard.colRequested}</th>
+                <th className="px-4 py-2 font-medium">{m.dashboard.colReceipt}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {redemptions.items.map((r) => (
+                <tr key={r.id} className="border-t border-border/60">
+                  <td className="px-4 py-2.5 font-mono text-gold">#{r.id}</td>
+                  <td className="px-4 py-2.5"><ExplorerLink href={explorer.account(r.user)}>{shortId(r.user)}</ExplorerLink></td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-end font-mono"><span className="inline-flex items-center justify-end gap-2"><GlgTokenLogo className="h-5 w-5" />{formatGrams(r.amountUg, 3)} g</span></td>
+                  <td className="px-4 py-2.5"><span className="inline-flex items-center gap-2.5 whitespace-nowrap"><SettlementIcon settlement={r.settlement} size="sm" />{translateSettlement(locale, r.settlement)}</span></td>
+                  <td className="px-4 py-2.5">
+                    <RedemptionStatus status={r.status} />
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatTimestamp(r.requestedAt)}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.receiptHash ? shortId(r.receiptHash, 8, 6) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
+      <Pagination pagination={redemptions} label={m.dashboard.escrowTitle} />
     </Panel>
   );
 }
@@ -522,23 +528,6 @@ function ContractsCard({ data }: { data: Snapshot }) {
             <ExplorerLink href={explorer.account(data.issuer)}>{shortId(data.issuer, 8, 6)}</ExplorerLink>
           </div>
         </li>
-      </ul>
-    </Panel>
-  );
-}
-
-function TransactionsCard({ data }: { data: Snapshot }) {
-  const { m, locale } = useI18n();
-  const recent = [...data.transactions].reverse();
-  return (
-    <Panel icon={Receipt} eyebrow={m.dashboard.verificationEyebrow} title={m.dashboard.txLogTitle} action={<Pill tone="neutral" icon={Activity}>{fmt(m.dashboard.txCount, { n: recent.length })}</Pill>} description={<span className="inline-flex items-center gap-2"><StellarLogo className="h-5 w-5 text-foreground" />{m.dashboard.txLogDesc}</span>}>
-      <ul className="scrollbar-thin max-h-[420px] space-y-1 overflow-y-auto pe-1">
-        {recent.map((t) => (
-          <li key={t.hash} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-secondary/60">
-            <span className="truncate text-sm text-foreground/90">{translateStep(locale, t.step)}</span>
-            <ExplorerLink href={explorer.tx(t.hash)}>{shortId(t.hash, 8, 6)}</ExplorerLink>
-          </li>
-        ))}
       </ul>
     </Panel>
   );

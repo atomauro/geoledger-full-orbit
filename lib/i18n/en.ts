@@ -3,6 +3,25 @@
  * or extra key fails the TypeScript build and key parity is guaranteed at compile time.
  */
 export const en = {
+  pagination: {
+    label: "Pagination: {label}",
+    showing: "Showing {range} of {total}",
+    previous: "Previous",
+    next: "Next",
+    previousLabel: "Previous page",
+    nextLabel: "Next page",
+    page: "Page {page} of {pages}",
+    goToPage: "Go to page {page}",
+    rowsPerPage: "Rows",
+    pageSizeLabel: "Rows per page",
+    pageSizeOption: "Show {n} rows per page",
+    searchLabel: "Search transactions",
+    searchPlaceholder: "Search by description or transaction hash",
+    clearSearch: "Clear search",
+    noResults: "No transactions match your search.",
+    noResultsHint: "Try another description or transaction hash.",
+    empty: "No transactions available.",
+  },
   common: {
     language: "Language",
     chooseLanguage: "Choose language",

@@ -1,6 +1,25 @@
 import type { Messages } from "./en";
 
 export const pt: Messages = {
+  pagination: {
+    label: "Paginação: {label}",
+    showing: "Exibindo {range} de {total}",
+    previous: "Anterior",
+    next: "Próxima",
+    previousLabel: "Página anterior",
+    nextLabel: "Próxima página",
+    page: "Página {page} de {pages}",
+    goToPage: "Ir para a página {page}",
+    rowsPerPage: "Linhas",
+    pageSizeLabel: "Linhas por página",
+    pageSizeOption: "Exibir {n} linhas por página",
+    searchLabel: "Pesquisar transações",
+    searchPlaceholder: "Pesquise por descrição ou hash da transação",
+    clearSearch: "Limpar pesquisa",
+    noResults: "Nenhuma transação corresponde à sua pesquisa.",
+    noResultsHint: "Tente outra descrição ou outro hash de transação.",
+    empty: "Nenhuma transação disponível.",
+  },
   common: {
     language: "Idioma",
     chooseLanguage: "Escolher idioma",

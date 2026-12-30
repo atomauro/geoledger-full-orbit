@@ -33,6 +33,7 @@ import { GlgTokenLogo } from "./brand/GlgTokenLogo";
 import { UsdcLogo } from "./brand/UsdcLogo";
 import { RedemptionRow, SettlementIcon } from "./redemptions";
 import { Badge, ExplorerLink, Panel } from "./ui";
+import { Pagination, usePagination } from "./pagination";
 import { useI18n } from "./locale-provider";
 import { fmt, translateFeeBucket, translateMessage, translateWalletLabel } from "@/lib/i18n";
 
@@ -56,6 +57,12 @@ interface TxResult {
   hash: string;
   feeBumpHash?: string | null;
   note?: string;
+}
+
+const EMPTY: readonly never[] = [];
+
+function reverseRedemptions<T>(items: readonly T[]): readonly T[] {
+  return [...items].reverse();
 }
 
 export function Playground() {
@@ -348,6 +355,11 @@ export function Playground() {
   ];
   const activeOnboarding = onboardingPhase ?? onboardingSteps.findIndex((step) => !step.done);
   const completedCount = onboardingSteps.filter((step) => step.done).length;
+  const submitted = usePagination(results, undefined, results[0]?.hash);
+  const setupActivity = usePagination(steps);
+  const ownRedemptions = usePagination(holder?.redemptions ?? EMPTY);
+  const protocolRedemptions = usePagination(snapshot?.escrow.redemptions ?? EMPTY, reverseRedemptions);
+
   const onboardingButton = busy === "onboard"
     ? t.busyPhases[onboardingPhase ?? 0]
     : t.initTitle;
@@ -580,14 +592,17 @@ export function Playground() {
             </>
           )}
           {steps.length > 0 && (
-            <ul className="mt-4 space-y-3 border-t border-border pt-4" aria-label={t.setupActivity}>
-              {steps.map((s, i) => (
-                <li key={`${s.step}-${i}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">
-                  <span className="flex min-w-0 items-start gap-2 text-muted-foreground"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success-soft" />{translateMessage(locale, s.detail)}</span>
-                  {s.hash && <ExplorerLink href={explorer.tx(s.hash)}>{shortId(s.hash, 6, 6)}</ExplorerLink>}
-                </li>
-              ))}
-            </ul>
+            <div className="mt-4 scroll-mt-28 border-t border-border pt-4">
+              <ul className="space-y-3" aria-label={t.setupActivity}>
+                {setupActivity.items.map((s, i) => (
+                  <li key={`${s.step}-${i}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">
+                    <span className="flex min-w-0 items-start gap-2 text-muted-foreground"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success-soft" />{translateMessage(locale, s.detail)}</span>
+                    {s.hash && <ExplorerLink href={explorer.tx(s.hash)}>{shortId(s.hash, 6, 6)}</ExplorerLink>}
+                  </li>
+                ))}
+              </ul>
+              <Pagination pagination={setupActivity} label={t.setupActivity} />
+            </div>
           )}
         </Panel>
         </div>
@@ -684,28 +699,32 @@ export function Playground() {
               </ol>
             </div>
           ) : (
-            <ul className="space-y-3">
-              {results.map((r) => (
-                <li key={r.hash} className="rounded-xl border hairline bg-surface-subtle p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2 text-sm text-foreground"><GlgTokenLogo className="h-6 w-6" />{r.title}</span>
-                    <Badge tone="green">{m.common.confirmed}</Badge>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-4 text-xs">
-                    <ExplorerLink href={explorer.tx(r.hash)}>{fmt(m.common.transaction, { id: shortId(r.hash, 8, 6) })}</ExplorerLink>
-                    {r.feeBumpHash && r.feeBumpHash !== r.hash && <ExplorerLink href={explorer.tx(r.feeBumpHash)}>{fmt(m.common.feeBump, { id: shortId(r.feeBumpHash, 8, 6) })}</ExplorerLink>}
-                  </div>
-                  {r.note && <p className="mt-1 flex items-center gap-2 text-sm text-muted">{r.note.includes("USDC") && <UsdcLogo className="h-5 w-5" />}{r.note}</p>}
-                </li>
-              ))}
-            </ul>
+            <div className="min-w-0 scroll-mt-28">
+              <ul className="space-y-3">
+                {submitted.items.map((r) => (
+                  <li key={r.hash} className="rounded-xl border hairline bg-surface-subtle p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-2 text-sm text-foreground"><GlgTokenLogo className="h-6 w-6" />{r.title}</span>
+                      <Badge tone="green">{m.common.confirmed}</Badge>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-4 text-xs">
+                      <ExplorerLink href={explorer.tx(r.hash)}>{fmt(m.common.transaction, { id: shortId(r.hash, 8, 6) })}</ExplorerLink>
+                      {r.feeBumpHash && r.feeBumpHash !== r.hash && <ExplorerLink href={explorer.tx(r.feeBumpHash)}>{fmt(m.common.feeBump, { id: shortId(r.feeBumpHash, 8, 6) })}</ExplorerLink>}
+                    </div>
+                    {r.note && <p className="mt-1 flex items-center gap-2 text-sm text-muted">{r.note.includes("USDC") && <UsdcLogo className="h-5 w-5" />}{r.note}</p>}
+                  </li>
+                ))}
+              </ul>
+              <Pagination pagination={submitted} label={t.submittedTitle} />
+            </div>
           )}
           {holder && holder.redemptions.length > 0 && (
-            <div className="mt-4 border-t hairline pt-4">
+            <div className="mt-4 scroll-mt-28 border-t hairline pt-4">
               <p className="text-xs uppercase tracking-wider text-muted">{t.yourRedemptions}</p>
               <ul className="mt-3 space-y-2">
-                {holder.redemptions.map((r) => <RedemptionRow key={r.id} redemption={r} />)}
+                {ownRedemptions.items.map((r) => <RedemptionRow key={r.id} redemption={r} />)}
               </ul>
+              <Pagination pagination={ownRedemptions} label={t.yourRedemptions} />
             </div>
           )}
         </Panel>
@@ -732,9 +751,12 @@ export function Playground() {
                   <span className="text-sm text-muted-foreground">{fmt(m.dashboard.openCount, { n: snapshot.escrow.pendingCount })}</span>
                 </div>
                 {snapshot.escrow.redemptions.length > 0 ? (
-                  <ul className="mt-3 space-y-2">
-                    {[...snapshot.escrow.redemptions].reverse().slice(0, 5).map((r) => <RedemptionRow key={r.id} redemption={r} />)}
-                  </ul>
+                  <div className="mt-3 min-w-0 scroll-mt-28">
+                    <ul className="space-y-2">
+                      {protocolRedemptions.items.map((r) => <RedemptionRow key={r.id} redemption={r} />)}
+                    </ul>
+                    <Pagination pagination={protocolRedemptions} label={t.latestRedemptions} />
+                  </div>
                 ) : (
                   <p className="mt-3 text-sm text-muted-foreground">{t.noRedemptionsYet}</p>
                 )}

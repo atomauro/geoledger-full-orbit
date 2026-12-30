@@ -1,6 +1,25 @@
 import type { Messages } from "./en";
 
 export const ar: Messages = {
+  pagination: {
+    label: "التنقل بين الصفحات: {label}",
+    showing: "عرض {range} من {total}",
+    previous: "السابق",
+    next: "التالي",
+    previousLabel: "الصفحة السابقة",
+    nextLabel: "الصفحة التالية",
+    page: "الصفحة {page} من {pages}",
+    goToPage: "الانتقال إلى الصفحة {page}",
+    rowsPerPage: "الصفوف",
+    pageSizeLabel: "عدد الصفوف في الصفحة",
+    pageSizeOption: "عرض {n} صفوف في الصفحة",
+    searchLabel: "البحث في المعاملات",
+    searchPlaceholder: "ابحث بالوصف أو برمز تجزئة المعاملة",
+    clearSearch: "مسح البحث",
+    noResults: "لا توجد معاملات تطابق بحثك.",
+    noResultsHint: "جرّب وصفًا آخر أو رمز تجزئة آخر.",
+    empty: "لا توجد معاملات متاحة.",
+  },
   common: {
     language: "اللغة",
     chooseLanguage: "اختر اللغة",

@@ -1,6 +1,25 @@
 import type { Messages } from "./en";
 
 export const zh: Messages = {
+  pagination: {
+    label: "分页：{label}",
+    showing: "显示第 {range} 条，共 {total} 条",
+    previous: "上一页",
+    next: "下一页",
+    previousLabel: "上一页",
+    nextLabel: "下一页",
+    page: "第 {page} 页，共 {pages} 页",
+    goToPage: "前往第 {page} 页",
+    rowsPerPage: "每页",
+    pageSizeLabel: "每页行数",
+    pageSizeOption: "每页显示 {n} 条",
+    searchLabel: "搜索交易",
+    searchPlaceholder: "按描述或交易哈希搜索",
+    clearSearch: "清除搜索",
+    noResults: "没有符合搜索条件的交易。",
+    noResultsHint: "请尝试其他描述或交易哈希。",
+    empty: "暂无可用交易。",
+  },
   common: {
     language: "语言",
     chooseLanguage: "选择语言",
